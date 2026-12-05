@@ -5,7 +5,7 @@
 // segments at page boundaries (10, 20, 40, then 60 s), the last page of a finished session with the
 // end-of-stream flag and the encoder's final granule position. Plain JS, no dependencies.
 
-/** The sharing bitrate (bit/s): the reference's 192 kbit/s (about 86 MB an hour) until Quran Lab decides;
+/** The sharing bitrate (bit/s): the reference's 192 kbit/s (about 86 MB an hour);
  * the one constant of this SDK. Apps may pass another (createSharingSession({ bitrate })). */
 export const SHARING_BITRATE_DEFAULT = 192000;
 

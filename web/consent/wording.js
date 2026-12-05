@@ -92,14 +92,14 @@ const escape = (t) => t.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r
  */
 export function validateWording(overrides) {
   if (overrides === null || overrides === undefined) return Object.freeze({});
-  if (typeof overrides !== 'object' || Array.isArray(overrides)) throw new TypeError('wording: an object of {key: text}');
+  if (typeof overrides !== 'object' || Array.isArray(overrides)) throw Object.assign(new TypeError('wording: an object of {key: text}'), { qlArgument: true });
   const keys = wordingKeys();
   const out = {};
   for (const [k, v] of Object.entries(overrides)) {
-    if (!keys.has(k)) throw new TypeError(`wording: unknown key ${JSON.stringify(k)}`);
-    if (typeof v !== 'string') throw new TypeError(`wording: ${k} is not a string`);
-    if (!v.length) throw new TypeError(`wording: ${k} is empty`);
-    if (/^\s*$/u.test(v)) throw new TypeError(`wording: ${k} is blank`);
+    if (!keys.has(k)) throw Object.assign(new TypeError(`wording: unknown key ${JSON.stringify(k)}`), { qlArgument: true });
+    if (typeof v !== 'string') throw Object.assign(new TypeError(`wording: ${k} is not a string`), { qlArgument: true });
+    if (!v.length) throw Object.assign(new TypeError(`wording: ${k} is empty`), { qlArgument: true });
+    if (/^\s*$/u.test(v)) throw Object.assign(new TypeError(`wording: ${k} is blank`), { qlArgument: true });
     out[k] = v;
   }
   return Object.freeze(out);

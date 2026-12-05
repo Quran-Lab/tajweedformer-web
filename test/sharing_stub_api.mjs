@@ -1,4 +1,4 @@
-// A stub qlab-api for the sharing wiring tests (not a test file itself): token, register, a signed config with
+// A stub API for the sharing wiring tests (not a test file itself): token, register, a signed config with
 // the given flags, /v1/uploads with URLs that the same stub takes as R2 PUTs (it keeps the bodies), events
 // (kept, answered by `state.events`), issues, the contribution routes for a deletion.
 import assert from 'node:assert/strict';

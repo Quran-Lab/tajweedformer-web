@@ -135,6 +135,8 @@ test('a run: attest as a desktop app, lease (no site, no Turnstile), install int
   const files = fs.readdirSync(path.join(storage, 'files'));
   assert.ok(files.some((f) => f.startsWith('2_')), 'device forms');
   for (const f of files.filter((x) => x.startsWith('2_'))) assert.deepEqual([...fs.readFileSync(path.join(storage, 'files', f)).subarray(0, 4)], [0x89, 0x51, 0x4c, 0x45]);
+  // 4.1.0: every model file under its build (<form>_<build>/<decoded path>, the name encoded)
+  assert.ok(files.every((f) => decodeURIComponent(f).startsWith(`${f[0]}_${srv.build}/`)), files.join(' '));
   assert.ok(fs.existsSync(path.join(storage, 'engine', ENGINE_ID, 'index.json')), 'the verified engine kept');
 });
 
@@ -331,4 +333,39 @@ test('close with the API silent ends within seconds, and the report it could not
   for (let i = 0; i < 200 && !srv.state.events.some((e) => e && ids.includes(e.report_id)); i++) await new Promise((r) => setTimeout(r, 50));
   assert.ok(srv.state.events.some((e) => e && ids.includes(e.report_id)), 'the next run sent the report the close could not');
   await b.close();
+});
+
+// contract section 43 in Node: model.reference.fetch() puts the public pack at <storage>/reference/<riwaya>/<sha256>/,
+// words(), crossAyah() and names() read it, removeModels() leaves it and a second fetch() asks nothing
+test('section 43 in Node: the reference pack fetched once into <storage>/reference/hafs/<sha256>/, words() and crossAyah() the vectors\' records, kept by removeModels()', { skip }, async () => {
+  const { createHash } = await import('node:crypto');
+  const { gzipSync } = await import('node:zlib');
+  const V = new URL('../vectors43/', import.meta.url);
+  const table = fs.readFileSync(new URL('table.zfx', V));
+  const gz = gzipSync(table, { level: 9 });
+  const sha = (b) => createHash('sha256').update(b).digest('hex');
+  const record = { riwaya: 'hafs', path: `/reference/hafs/${sha(table)}/expected_tj3.zfx.gz`, sha256: sha(table), size: table.length, gz_sha256: sha(gz), gz_size: gz.length, tokens_sha256: table.subarray(72, 104).toString('hex') };
+  srv.state.referencePack = { record, gz: new Uint8Array(gz) };
+  try {
+    const storage = folder();
+    const c = await create(storage);
+    const model = await c.model();
+    assert.ok(model.reference);
+    assert.equal(model.reference.isDownloaded, false);
+    await assert.rejects(model.reference.words(1, 1), (e) => e.name === 'TajweedError' && e.code === 'reference_missing' && e.errorCause && e.errorCause.errorCode === 'pack_download');
+    await assert.rejects(model.reference.words(2, 287), (e) => e.code === 'invalid_argument');
+    await model.reference.fetch();
+    assert.equal(model.reference.isDownloaded, true);
+    assert.ok(fs.existsSync(path.join(storage, 'reference', 'hafs', record.sha256, 'expected_tj3.zfx')), 'the pack at its place');
+    const words = await model.reference.words(1, 1);
+    const crossAyah = await model.reference.crossAyah(1, 1);
+    assert.equal(JSON.stringify({ surah: 1, ayah: 1, words, crossAyah }) + '\n', fs.readFileSync(new URL('1_1.json', V), 'utf8'));
+    assert.ok(Array.isArray(await model.reference.names()));
+    const asked = srv.state.refAsked;
+    await c.removeModels();
+    assert.ok(fs.existsSync(path.join(storage, 'reference', 'hafs', record.sha256, 'expected_tj3.zfx')), 'removeModels() leaves the pack');
+    const again = await c.model();
+    await again.reference.fetch();
+    assert.equal(srv.state.refAsked, asked, 'a second fetch() makes no request');
+  } finally { srv.state.referencePack = null; }
 });

@@ -7,7 +7,7 @@
 // Through the real Core, against the fake API and CDN (test keys).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller, CLOSE_WAIT_MS } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -17,26 +17,32 @@ const dir = testBuild();
 const skip = !engine ? 'no packaged engine (python scripts/build_web4.py engine)' : !dir ? 'no protected test build (QL_TEST_BUILD)' : false;
 const H = 3_600_000;
 
-async function load(srv, { kv, files, clock, attemptWaitMs = null }) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
+async function load(srv, { kv, files, clock, attemptWaitMs = null, keep = [] }) {
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
     trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, ...(attemptWaitMs ? { attemptWaitMs } : {}),
-    clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() } });
+    clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() + clock.off } }), { keep });
   await c.init();
   return c;
 }
 const until = async (f, ms = 5000) => { for (let t = 0; t < ms && !(await f()); t += 10) await new Promise((r) => setTimeout(r, 10)); return f(); };
 const leaseAsks = (srv) => srv.state.requests.filter((r) => r.path === 'POST /v1/model-key').length;
+// p's value, or `late` when it has not ended within ms (its timer cleared either way)
+const within = async (p, ms, late = null) => { let t = null; try { return await Promise.race([p, new Promise((r) => { t = setTimeout(() => r(late), ms); })]); } finally { clearTimeout(t); } };
 
-// a first page load: the model installed and its lease kept (to 24 h, refresh_after at 12 h)
+// a first page load: the model installed and its lease kept (to 24 h, refresh_after at 12 h). `work`: how long its open
+// (download and install) and its close (save, Core destroyed) took on this machine now, for bounds relative to the work
 async function installed() {
   const clock = { off: 0 };
   const srv = await fakeServer({ cdnDir: dir, now: () => Math.floor((Date.now() + clock.off) / 1000) });
   const kv = new MemoryKV(), files = new MemoryFiles();
   const a = await load(srv, { kv, files, clock });
+  let t = performance.now();
   await a.openModel();
+  const openMs = performance.now() - t;
   const first = a.leaseInfo.refreshAfter;
+  t = performance.now();
   await a.close();
-  return { srv, kv, files, clock, first };
+  return { srv, kv, files, clock, first, work: { openMs, closeMs: performance.now() - t } };
 }
 // the lease route's answer waits until `release()`
 function hold(srv) { let release; srv.state.hold = new Promise((r) => { release = r; }); return () => { release(); }; }
@@ -111,21 +117,34 @@ test('a page closed (no close(), unload) right after the Core accepted the refre
   await b.close();
 });
 
-test('an attempt close() gives up on (no answer within its bound) is no failed attempt: no row of failures, no backoff; the next start asks at once', { skip, timeout: 60_000 }, async () => {
-  const { srv, kv, files, clock } = await installed();
+// Its bounds are relative to the work, not to a quiet machine: the slack past CLOSE_WAIT_MS and the waits scale with
+// the open and close installed() timed on this machine just before (a CI box under load runs the same work many times
+// slower). The held answer is released only after close() ends, so a close() that waited for it never ends: the guard
+// (the bound) fails it then, instead of a fixed test timeout.
+test('an attempt close() gives up on (no answer within its bound) is no failed attempt: no row of failures, no backoff; the next start asks at once', { skip }, async () => {
+  const { srv, kv, files, clock, work } = await installed();
+  const slack = Math.max(1500, 4 * work.closeMs, work.openMs);
+  const wait = Math.max(5000, 2 * work.openMs);
   clock.off = 13 * H;
   const release = hold(srv);
   const asked = leaseAsks(srv);
-  const b = await load(srv, { kv, files, clock });
+  const b = await load(srv, { kv, files, clock, keep: ['close'] });
   await b.openModel();
-  assert.ok(await until(() => leaseAsks(srv) > asked));
+  assert.ok(await until(() => leaseAsks(srv) > asked, wait), 'the refresh asked');
+  const attempt = b._attempt;
+  assert.ok(attempt, 'the refresh in flight');
   const t0 = Date.now();
-  await b.close();
-  assert.ok(Date.now() - t0 < CLOSE_WAIT_MS + 1500, `close() ends within its bound (${Date.now() - t0} ms)`);
+  const closing = b.close().then(() => Date.now() - t0);
+  const took = await within(closing, CLOSE_WAIT_MS + slack);
   // the answer comes after the close: the given-up attempt ends (the Core is gone), and must count as nothing
   release();
-  await until(() => srv.state.leases >= 2);
-  await new Promise((r) => setTimeout(r, 200));
+  await closing;
+  assert.ok(took !== null, `close() ends within its bound (CLOSE_WAIT_MS + ${Math.round(slack)} ms; it waited for the held answer)`);
+  // the given-up attempt's own end, and whatever it would have kept (a row of failures goes to the state store)
+  await until(() => srv.state.leases >= 2, wait);
+  await within(attempt.catch(() => {}), wait);
+  await b._leaseSaving;
+  await b.state.flush();
   srv.state.hold = null;
   assert.equal(kv.m.get('lease.row') === undefined || kv.m.get('lease.row') === null, true, `no row of failures kept (${JSON.stringify(kv.m.get('lease.row'))})`);
   const before = leaseAsks(srv);
@@ -133,7 +152,7 @@ test('an attempt close() gives up on (no answer within its bound) is no failed a
   assert.deepEqual(c.leaseRow, { n: 0, at: 0 });
   await c.openModel();
   // (asked at once: a row of failures kept would have made it wait 600 s or more)
-  assert.ok(await until(() => leaseAsks(srv) > before, 3000), 'the next start asks at once (its lease is past refresh_after)');
+  assert.ok(await until(() => leaseAsks(srv) > before, Math.min(300_000, Math.max(3000, 2 * work.openMs))), 'the next start asks at once (its lease is past refresh_after)');
   await c.close();
 });
 

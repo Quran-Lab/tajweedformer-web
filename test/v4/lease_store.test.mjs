@@ -1,4 +1,4 @@
-// The web lease across page loads (lease-store.js; owner, 11-18): a reload within the lease opens the model
+// The web lease across page loads (lease-store.js): a reload within the lease opens the model
 // with no lease request, no challenge and no Turnstile; offline or with the server failing it opens from the kept
 // lease and the files on the device; a refusal is never covered; the lease ends at its time and a set-back clock does
 // not lengthen it; another site never reads the record; the keys stay non-extractable and no private key's bytes,
@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { fakeServer, parseCert } from './helpers/fake-api.mjs';
+import { fakeServer, parseCert, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV, StateStore } from '../../sdk4/frame/stores.js';
@@ -21,9 +21,9 @@ const H = 3_600_000;
 
 /** One page load of the frame: a new Controller on the site's storage (kv, files), with the device clock `off` ms off. */
 function page(srv, { kv, files, clock = { off: 0 }, site = srv.site, fetch = srv.fetch, timers = null } = {}) {
-  return new Controller({ key: srv.apiKey, site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch, files, kv, engine,
+  return patient(new Controller({ key: srv.apiKey, site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch, files, kv, engine,
     trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false,
-    clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() }, ...(timers ? { timers } : {}) });
+    clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() + clock.off }, ...(timers ? { timers } : {}) }));
 }
 async function load(srv, o) { const c = page(srv, o); await c.init(); return c; }
 const sinceIndex = (srv, i, what) => srv.state.calls.slice(i).filter((x) => x === what).length;
@@ -81,7 +81,7 @@ test('offline, or the server failing (503, 429): a reload opens from the kept le
   }
 });
 
-test('a lease the server made 10 days long (lease_days, 11-19): kept across page loads past its certificate, opens offline on day 9 with no request, in its grace after exp, and is over after exp plus the grace', { skip }, async () => {
+test('a lease the server made 10 days long (lease_days): kept across page loads past its certificate, opens offline on day 9 with no request, in its grace after exp, and is over after exp plus the grace', { skip }, async () => {
   const clock = { off: 0 };
   const srv = await timed(clock, { leaseDays: 10 });
   const kv = new MemoryKV(), files = new MemoryFiles();
@@ -204,8 +204,8 @@ test('a clock set back to the same time before every page load gains at most an 
   const kv = new MemoryKV(), files = new MemoryFiles();
   const frozen = async () => {
     clk.boot = 0;
-    const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
-      trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, clock: () => T0, coreClock: { wall: () => T0, boot: () => performance.now() + clk.boot } });
+    const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
+      trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, clock: () => T0, coreClock: { wall: () => T0, boot: () => performance.now() + clk.boot } }));
     await c.init();
     return c;
   };

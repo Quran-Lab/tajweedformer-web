@@ -22,6 +22,39 @@ export function testBuild() {
   return d && existsSync(join(d, 'manifest.json')) ? d : null;
 }
 
+/**
+ * 4.1.0: a second protected test build of the same model and version, at the same paths and under another key (a new
+ * build of an installed version): QL_TEST_BUILD_B, else a sibling of QL_TEST_BUILD that is one (web4-tb beside web4-tb-synth), or null.
+ */
+export function testBuildB() {
+  const a = testBuild();
+  if (!a) return null;
+  const read = (d) => { try { return JSON.parse(readFileSync(join(d, 'manifest.json'), 'utf8')); } catch (_) { return null; } };
+  const ma = read(a);
+  const cands = [process.env.QL_TEST_BUILD_B, ...['web4-tb', 'web4-tb-synth'].map((n) => join(dirname(a), n))].filter(Boolean);
+  for (const d of cands) {
+    const mb = read(d);
+    if (!mb || d === a || !ma || mb.model_id !== ma.model_id || mb.version !== ma.version || mb.encryption.key_id === ma.encryption.key_id) continue;
+    const paths = (m) => m.files.map((f) => f.path).sort().join(' ');
+    if (paths(ma) === paths(mb)) return d;
+  }
+  return null;
+}
+
+/**
+ * Two byte arrays are the same bytes, asserted without handing them to node:assert's diff: a failing deepEqual of a
+ * file of megabytes builds its message from every byte and grows without bound (one such failure took 100 GB,
+ * an empty array against a 3 MiB file). The message names the lengths and the first byte that differs.
+ */
+export function sameBytes(actual, expected, what = 'the bytes') {
+  const a = actual ? new Uint8Array(actual.buffer || actual, actual.byteOffset || 0, actual.byteLength ?? actual.length) : new Uint8Array(0);
+  const b = new Uint8Array(expected.buffer || expected, expected.byteOffset || 0, expected.byteLength ?? expected.length);
+  if (a.length === b.length && Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.length), Buffer.from(b.buffer, b.byteOffset, b.length)) === 0) return;
+  let i = 0;
+  while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++;
+  throw new Error(`${what}: ${a.length} bytes where ${b.length} were expected, first difference at byte ${i}`);
+}
+
 /** { factory, wasm } of the one-thread engine, or null. */
 export async function loadEngine(variant = 'st') {
   const d = engineDir();

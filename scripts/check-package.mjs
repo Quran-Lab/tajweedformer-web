@@ -14,7 +14,7 @@
 //   the type declarations, the newest CHANGELOG entry, the title of docs/api.md, and any pinned
 //   @quran-lab/tajweedformer@x.y.z in a shipped text;
 // - with --publish (the publish workflow, after scripts/stamp-engine.mjs): the Node entry's built-in engine
-//   (sdk4/node/engine.js BUILTIN_ENGINE) is an engine id. In a source tree it is null, which is fine without --publish.
+//   (sdk4/node/engine.js BUILTIN_ENGINE) is an engine id. From 4.1.0 the source tree names the release's production engine.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';

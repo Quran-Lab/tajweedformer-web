@@ -5,7 +5,7 @@
 // read of it counted. Each case of vectors/no_wait_40.json that names web is replayed, with the requests the
 // stand-in servers receive.
 //
-// The case of Quran Lab's rule (Apple 4.0.1, other_context_metered): prefetch() installs the default context, then a
+// The case of other_context_metered (as Apple 4.0.1): prefetch() installs the default context, then a
 // session on c24_l256 on mobile data. The protected test build has one context (c16_l64), so c24_l256 is a stand-in:
 // its four engine files are added to the frame's parsed manifest and served by the stand-in CDN (bytes made here),
 // and the Core's install of them and its open of that context are the test's (the open runs the real engine on
@@ -23,7 +23,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { installPage, connectionStandIn, CONNECTIONS } from './helpers/page.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
@@ -75,15 +75,16 @@ async function device() {
   const installed = [];
   // the frame's Controller of one page load, with the stand-in context
   const controller = () => {
-    const ctl = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch,
-      files, kv, engine, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, download: { pausesMs: [0, 0, 0, 0, 0] } });
+    const ctl = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch,
+      files, kv, engine, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, download: { pausesMs: [0, 0, 0, 0, 0] } }));
     const init = ctl.init.bind(ctl);
     ctl.init = async (a) => {
       const r = await init(a);
       const core = ctl.core, real = { install: core.install.bind(core), openModel: core.openModel.bind(core) };
       core.install = (man, path) => {
         if (!path.startsWith(`${OTHER}/`)) return real.install(man, path);
-        files.files.set(`${QLC.FORM_DEVICE}\n${path}`, Uint8Array.of(1));
+        // (4.1.0: in the build the Core's view names, as the Core's own write would be)
+        files.files.set(`${QLC.FORM_DEVICE}\n${ctl.files._n(path)}`, Uint8Array.of(1));
         installed.push(path);
         return undefined;
       };
@@ -180,7 +181,7 @@ for (const c of WEB) {
           }
         } else assert.fail(`a call this test does not know: ${c.call}`);
         // the SDK never read the connection to decide anything (the page or the frame); diagnose() reports it
-        assert.equal(conn.reads, 0, 'navigator.connection was never read');
+        assert.equal(conn.reads, 0, 'navigator.connection was never read to decide anything (4.0.5: its type alone, 35.6)');
         const dg = await client.diagnose();
         assert.equal(dg.connection, c.connection === 'none' ? 'none' : c.connection);
       });
@@ -198,7 +199,7 @@ test('an older page\'s prefetch({ unmeteredOnly: true }) on mobile data with the
       assert.equal(r.complete, true, JSON.stringify(r));
       assert.ok(r.bytesDone > 0 && r.bytesDone === r.bytesTotal);
       for (const f of ENGINE_FILES(d)) assert.ok(d.cdn().some((p) => p === f || p.startsWith(f)), `${f} was asked for`);
-      assert.equal(conn.reads, 0, 'navigator.connection was never read');
+      assert.equal(conn.reads, 0, 'navigator.connection was never read to decide anything (4.0.5: its type alone, 35.6)');
     });
   } finally { conn.restore(); }
 });

@@ -1,4 +1,4 @@
-// SDK 4.0 has no analytics option (owner, 11-16): the anonymous daily counts and durations are always kept and sent;
+// SDK 4.0 has no analytics option: the anonymous daily counts and durations are always kept and sent;
 // Quran Lab's signed config (flags.analytics false) is the only off switch. The frame's platform client, against a
 // stand-in API (test keys only).
 import { test } from 'node:test';
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { QuranLab4 } from '../../sdk4/frame/api4.js';
 import { InstallKeys } from '../../sdk4/frame/keys.js';
 import { StateStore, MemoryKV } from '../../sdk4/frame/stores.js';
-import { edSignBytes, signerPub, sha256, b64u } from './helpers/fake-api.mjs';
+import { edSignBytes, signerPub, sha256, b64u, signCert } from './helpers/fake-api.mjs';
 import { hex } from '../../sdk4/shared/bytes.js';
 
 function stand(flags) {
@@ -16,7 +16,12 @@ function stand(flags) {
   const fetch = async (url, init = {}) => {
     const u = new URL(url);
     st.calls.push(`${init.method || 'GET'} ${u.pathname}`);
-    if (u.pathname === '/v1/attest') return json(200, { token: 'tok', expires_in: 86400, install_cert: 'c1' });
+    // (4.0.5, ATTEST_40.md 40.5: a token of its form, and a certificate for these install keys)
+    if (u.pathname === '/v1/attest') {
+      const install = hex(sha256(Buffer.from(JSON.parse(init.body).install_key, 'base64url')));
+      return json(200, { token: 'qlt_tok', expires_in: 86400, install_cert: signCert({ app: 'https://app.example', platform: 'web', key: 'k', install, sign: '-', att: 'none', hw: 0,
+        iat: 1, exp: 2000000000, recheck: 0, batch: '-', digest: '-' }) });
+    }
     if (u.pathname === '/v1/register') return json(200, {});
     if (u.pathname === '/v1/events') { st.events++; return json(202, {}); }
     if (u.pathname === '/v1/issues') return json(202, {});
@@ -56,7 +61,7 @@ test('the signed config\'s flags.analytics false is the only off switch: nothing
   assert.equal(api.st.events, 0);
 });
 
-// 4.0.1 (E7, 11-20): the frame's start waits for register and the config, never for its telemetry. A backup host answers
+// 4.0.1: the frame's start waits for register and the config, never for its telemetry. A backup host answers
 // events and issues 503 (it keeps no reports, ENDPOINTS_40.md 28.9), so with the first hosts silent that send crossed
 // every host of the order, 20 s and more, and the start waited for it
 test('the launch never waits for its telemetry: an events request that does not answer holds up nothing', async () => {

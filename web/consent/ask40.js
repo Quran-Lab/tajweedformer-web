@@ -12,7 +12,7 @@
 export const HOUR_MS = 3_600_000;
 export const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
-/** Quran Lab's permanent rule: three asks per install, ever. No config raises it. */
+/** Three asks per install, ever. No config raises it. */
 export const HARD_MAX_ASKS = 3;
 const CONSENTS = ['unknown', 'granted', 'declined', 'final'];
 

@@ -14,7 +14,7 @@
 /** The version of this SDK, compared with a manifest's min_sdk_version. */
 import { verifyEd25519, Ed25519Unavailable } from '../platform/ed25519.js';
 
-export const SDK_VERSION = '4.0.3';
+export const SDK_VERSION = '4.1.0';
 
 /** Manifest formats this SDK reads. */
 export const SUPPORTED_MANIFEST_FORMATS = Object.freeze([1, 2, 3]);
@@ -33,7 +33,7 @@ const V3_HEADER = ['model_id', 'family', 'revision', 'min_sdk_version', 'engine_
 export const GOLDEN_TOLERANCE_KEYS = Object.freeze(['token_diffs', 'site_flag_diffs', 'word_flag_diffs']);
 
 /** Quran Lab's manifest signing key (raw Ed25519 public key, hex): the public half of qlab-cdn's and
- * qlab-api's MANIFEST_SIGNING_KEY, key id 660a07197c4808da, as compiled into the Swift and Android SDKs. */
+ * the server's manifest signing key, key id 660a07197c4808da, as compiled into the Swift and Android SDKs. */
 export const QURANLAB_PUBLIC_KEY_HEX = 'fc02fbd906608ebc206a371d8e61c1062ea555778b44b1ac834061043aee4a33';
 
 /** A model version: x.y.z, no leading zeros, no suffix (SPEC 2a). Anything else is not a version. */

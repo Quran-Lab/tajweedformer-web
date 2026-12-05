@@ -11,7 +11,7 @@
 // opens it, and a take of pushed audio gives chunks; (2) on an origin the key does not list, the browser refuses the
 // frame (frame-ancestors) and the loader reports invalid_key from the origin check; (3) a frame told to claim
 // another allowed origin than its parent's sends a hello the browser never delivers; (4) model.reference.units()
-// reads the build's reference data through the Core from the origin private file system (Gate C, 11-20: 4.0.0 called
+// reads the build's reference data through the Core from the origin private file system (4.0.0 called
 // the Core with the frame's file handles closed, so it failed reference_missing in every browser with OPFS); (5) the
 // first units() waits while another page of the site holds the reference file, instead of failing for good (4.0.1);
 // (6) 4.0.2: an error the frame answers crosses to the page with its errorCause (ERRORS_40.md 24.13).
@@ -22,7 +22,7 @@
 //                    that make importKey, generateKey and verify answer NotSupportedError for it, and ask
 //                    /probe/ed25519-refused of the frame host the first time; check (1) must pass all the same
 //   CLOCK=+2d | -2d  the Worker's clock (Date.now, also the Core's wall clock) two days off the API's: check (1) must pass
-//   EXPOSE_DATE=0    the stand-in API does not expose Date (as qlab-api before it lists `date` in
+//   EXPOSE_DATE=0    the stand-in API does not expose Date (as an API that does not list `date` in
 //                    Access-Control-Expose-Headers): with CLOCK=+2d check (1) then fails with the config expired
 // Every request goes to these three local servers; nothing reaches Quran Lab.
 // Needs `python scripts/build_web4.py engine ... --test-key` and `python scripts/build_web4.py hosted --test`.
@@ -30,6 +30,8 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { fakeServer } from '../test/v4/helpers/fake-api.mjs';
 import { ROOT, testBuild } from '../test/v4/helpers/env.mjs';
 
@@ -52,11 +54,20 @@ if (!dir || !existsSync(join(HOSTED, 'loader.js')) || !existsSync(PW)) {
   console.log('skipped: needs QL_TEST_BUILD, dist/hosted-test (build_web4.py hosted --test) and playwright-core');
   process.exit(0);
 }
-const { chromium } = createRequire(import.meta.url)(PW);
+// QL_BROWSER (4.1.0): chromium (the default, CI's) or firefox, Playwright's own
+const BROWSER = process.env.QL_BROWSER || 'chromium';
+const pw = createRequire(import.meta.url)(PW);
+const chromium = pw[BROWSER];
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.html': 'text/html' };
 const ENGINE_ID = readFileSync(join(ENGINES, 'LATEST'), 'utf8').trim();
 // plainGzip (4.0.3): the test build's calibration and sample clips stored as production's builds store them (gzip, `decoded`)
-const srv = await fakeServer({ cdnDir: dir, site: SITE, turnstile: 'off', cdnBase: `${API}/models`, allowed: [SITE], engineId: ENGINE_ID, contributions: true, plainGzip: true });
+// section 43: the reference pack the config names, made of the contract's table.zfx (12 ayahs: test/vectors43)
+const REF_TABLE = readFileSync(join(ROOT, 'test', 'vectors43', 'table.zfx'));
+const REF_GZ = gzipSync(REF_TABLE, { level: 9 });
+const refSha = (b) => createHash('sha256').update(b).digest('hex');
+const REF_PACK = { gz: new Uint8Array(REF_GZ), record: { riwaya: 'hafs', path: `/reference/hafs/${refSha(REF_TABLE)}/expected_tj3.zfx.gz`, sha256: refSha(REF_TABLE), size: REF_TABLE.length,
+  gz_sha256: refSha(REF_GZ), gz_size: REF_GZ.length, tokens_sha256: REF_TABLE.subarray(72, 104).toString('hex') } };
+const srv = await fakeServer({ cdnDir: dir, site: SITE, turnstile: 'off', cdnBase: `${API}/models`, allowed: [SITE], engineId: ENGINE_ID, contributions: true, plainGzip: true, reference: REF_PACK });
 const allowedByKey = { [srv.apiKey]: [SITE] };
 
 const NO_ED25519 = process.env.ED25519 === 'absent';
@@ -70,6 +81,10 @@ const workerPrelude = () => (NO_ED25519 ? `(()=>{const s=crypto.subtle;let told=
   + (CLOCK_MS ? `(()=>{const n=Date.now.bind(Date);Date.now=()=>n()+(${CLOCK_MS});})();
 ` : '');
 const probes = [];
+// what reached the CORS-strict /reference/: each request's method, path, the headers a
+// preflight asked for, and any header of the SDK it carried
+const REF_ALLOWED = ['x-qlab-key', 'authorization', 'range', 'if-none-match', 'if-modified-since', 'content-type'];
+const refSeen = [];
 
 const servers = [];
 const listen = (port, handler) => new Promise((r) => { const s = createServer(handler); s.listen(port, () => r(s)); servers.push(s); });
@@ -110,8 +125,12 @@ await listen(PB + 3, frameHost(FRAME2));
 // the fake API and CDN, with CORS for the frame's origin and the sites' origin check
 await listen(PB + 1, async (req, res) => {
   const origin = req.headers.origin || '';
-  const cors = { 'access-control-allow-origin': origin || '*', 'access-control-allow-headers': 'authorization, content-type, x-qlab-key, x-qlab-site, if-none-match',
-    'access-control-allow-methods': 'GET, POST', 'access-control-expose-headers': EXPOSE };
+  // (section 43: /reference/ is CORS-strict as cdn.quranlab.ai's rule is: its preflight allows only these headers, so a
+  // pack request that carries x-qlab-site, fails here as it fails there)
+  const strict = req.url.startsWith('/reference/');
+  if (strict) refSeen.push({ method: req.method, path: req.url, asked: String(req.headers['access-control-request-headers'] || ''), sdk: Object.keys(req.headers).filter((k) => k.startsWith('x-qlab') || k === 'authorization') });
+  const cors = { 'access-control-allow-origin': origin || '*', 'access-control-allow-headers': strict ? REF_ALLOWED.join(', ')
+    : 'authorization, content-type, x-qlab-key, x-qlab-site, if-none-match', 'access-control-allow-methods': strict ? 'GET, HEAD' : 'GET, POST', 'access-control-expose-headers': EXPOSE };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
   const chunks = [];
   for await (const c of req) chunks.push(c);
@@ -250,6 +269,13 @@ const REFERENCE = `(async () => {
     t = performance.now();
     out.afterReopen = JSON.stringify(await model.reference.units(1, 1)) === JSON.stringify(u);
     out.afterReopenMs = Math.round(performance.now() - t);
+    // section 43: before fetch() words() is reference_missing (pack_download); after it, an ayah's record
+    try { await model.reference.words(1, 1); out.before = 'answered'; } catch (e) { out.before = e.code + ':' + (e.errorCause && e.errorCause.errorCode); }
+    out.downloadedBefore = model.reference.isDownloaded;
+    await model.reference.fetch();
+    out.downloadedAfter = model.reference.isDownloaded;
+    out.record11 = JSON.stringify({ surah: 1, ayah: 1, words: await model.reference.words(1, 1), crossAyah: await model.reference.crossAyah(1, 1) }) + '\\n';
+    out.names = await model.reference.names();
     out.ok = true;
   } catch (e) { out.error = { code: e.code, message: String(e.message) }; }
   out.done = true;
@@ -376,7 +402,21 @@ try {
     await p.evaluate(() => window.__client && window.__client.close()).catch(() => {});
     await ctx.close();
     const ref = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).files.find((f) => f.role === 'reference');
-    const device = `2_${encodeURIComponent(ref.decoded.path)}`; // QLC_FORM_DEVICE, as stores.js names it
+    // QLC_FORM_DEVICE, as stores.js names it; 4.1.0: under its build (stores.js inBuild)
+    const device = `2_${encodeURIComponent(`${srv.build}/${ref.decoded.path}`)}`;
+    const vec11 = readFileSync(join(ROOT, 'test', 'vectors43', '1_1.json'), 'utf8');
+    check('section 43: words() before fetch() is reference_missing (pack_download); fetch() stores the pack in the frame storage; words() and crossAyah() of 1:1 are the vector bytes',
+      r.ok === true && r.before === 'reference_missing:pack_download' && r.downloadedBefore === false && r.downloadedAfter === true && r.record11 === vec11
+        && Array.isArray(r.names) && Array.isArray(opfs) && opfs.some((n) => n.includes(encodeURIComponent(`reference/hafs/${REF_PACK.record.sha256}/`))),
+      r.ok ? { before: r.before, downloaded: [r.downloadedBefore, r.downloadedAfter], record11: r.record11 === vec11, names: r.names } : { error: r.error });
+    // (the pack at its real path shape through the strict /reference/; a header of the SDK fails the preflight there
+    // as it failed at cdn.quranlab.ai)
+    const gets = refSeen.filter((x) => x.method === 'GET' && x.path === REF_PACK.record.path);
+    const pre = refSeen.filter((x) => x.method === 'OPTIONS');
+    check('section 43: fetch() asks the pack at /reference/hafs/<sha256>/expected_tj3.zfx.gz through the CORS-strict /reference/ with no header of the SDK (no x-qlab-site, no key, no token); any preflight asks only headers that path allows',
+      /^\/reference\/hafs\/[0-9a-f]{64}\/expected_tj3\.zfx\.gz$/.test(REF_PACK.record.path) && gets.length >= 1 && gets.every((x) => x.sdk.length === 0)
+        && pre.every((x) => x.asked.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean).every((h) => REF_ALLOWED.includes(h))),
+      { gets: gets.length, sdkHeaders: [...new Set(gets.flatMap((x) => x.sdk))], preflights: pre.map((x) => x.asked) });
     check('the reference data from the browser\'s own storage (OPFS): units() of an ayah, six more, one the table does not have, again after the Core\'s model opened again at 48 kHz',
       r.ok === true && r.available === true && r.first.units > 4 && r.first.wordCount >= 4 && r.first.words === r.first.units && r.first.wordBar && r.ayah99 === 'invalid_argument'
         && r.afterReopen === true && Array.isArray(opfs) && opfs.includes(device),
@@ -397,7 +437,7 @@ try {
       const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
       w.onmessage = (m) => { if (m.data !== 'released') res(m.data); };
       w.postMessage(name);
-    }), `2_${encodeURIComponent(ref.decoded.path)}`) : 'no frame';
+    }), `2_${encodeURIComponent(`${srv.build}/${ref.decoded.path}`)}`) : 'no frame';
     await p.evaluate(() => window.__go && window.__go());
     await p.waitForFunction(() => window.__result && window.__result.done, null, { timeout: 60_000 });
     const r = await p.evaluate(() => window.__result);

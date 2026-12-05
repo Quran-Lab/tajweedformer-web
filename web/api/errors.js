@@ -74,9 +74,17 @@ export function serverRejected(reason, values = {}, options = {}) {
   const r = Object.prototype.hasOwnProperty.call(REASONS, reason) ? REASONS[reason] : null;
   if (r) {
     err.message = tidy(fill(r.message, values));
-    err.fix = tidy(fill(r.fix, values));
+    err.fix = tidy(fill(fixFor(r, PLATFORM), values));
   }
   return err;
+}
+
+/** The platform the web SDK's words are read for (ERRORS_40.md 24.14): `web`, Node included. */
+export const PLATFORM = 'web';
+/** A reason's fix on `platform` (the catalogue's `platforms`, SDK 4.0.5), else the reason's own fix. */
+export function fixFor(r, platform = PLATFORM) {
+  const p = r && r.platforms && typeof r.platforms === 'object' ? r.platforms[platform] : null;
+  return p && typeof p.fix === 'string' ? p.fix : r.fix;
 }
 
 /**
@@ -96,6 +104,17 @@ export const MODEL_LIMIT_DETAIL = "Quran Lab's daily limit for model downloads i
 
 /** An invalid argument, the API's most common refusal. */
 export const invalid = (detail) => new TajweedError('invalid_argument', { detail });
+
+/**
+ * A check of the app's own arguments that throws a TypeError or RangeError (code that catches one by class keeps
+ * working): marked, so toTajweedError gives invalid_argument. Any other TypeError or RangeError is the SDK's own
+ * failure, never the app's argument (4.0.5).
+ */
+export function argumentError(message, Kind = TypeError) {
+  const e = new Kind(message);
+  e.qlArgument = true;
+  return e;
+}
 
 const FOLDER = {
   manifest_missing: 'model_missing', file_missing: 'model_missing', manifest_invalid: 'model_invalid', not_listed: 'model_invalid',
@@ -177,6 +196,9 @@ export function toTajweedError(e, { fallback = 'engine_failed', sdk = '', origin
   if (name === 'AbortError') return make('cancelled');
   if (name === 'NotAllowedError' || name === 'SecurityError') return make('microphone_denied');
   if (name === 'NotFoundError' || name === 'NotReadableError' || name === 'OverconstrainedError') return make('microphone_unavailable');
-  if (e instanceof TypeError || e instanceof RangeError) return make('invalid_argument');
+  // 4.0.5: only a check of the app's own arguments is invalid_argument (argumentError marks it). Before, every
+  // TypeError and RangeError was, and invalid_argument is never reported: an internal failure (iOS 17/18 WebKit's OPFS
+  // handle with no createWritable, a TypeError) reached the app as its own mistake, and Quran Lab heard nothing
+  if ((e instanceof TypeError || e instanceof RangeError) && e.qlArgument === true) return make('invalid_argument');
   return make(fallback);
 }

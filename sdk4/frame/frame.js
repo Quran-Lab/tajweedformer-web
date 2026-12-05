@@ -79,7 +79,7 @@ function turnstileScript(doc) {
   return tsReady;
 }
 
-// The widget is invisible (owner, 11-18: a learner never sees a check or a box, on any browser; contract 18.4.9): it is
+// The widget is invisible: it is
 // rendered in the frame's hidden box, the frame is never shown for it, and nothing stays after it ends. Turnstile retries
 // by itself; on an error the frame resets it, until TS_WITHIN_MS have passed. A widget that would need the learner
 // (a managed widget asking for interaction) is given up at once, never shown.

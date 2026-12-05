@@ -304,7 +304,10 @@ test('in headless Chrome: the sheet\'s design', { skip: skipBrowser, timeout: 60
       const live = await page.evaluate(() => { openSheet({ lang: 'en', theme: { accent: '#007AFF' } }); return getComputedStyle(R().querySelector('#yes')).color; });
       const cdp = await page.createCDPSession();
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-contrast', value: 'more' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
-      await new Promise((r) => setTimeout(r, 100));
+      // (the sheet repaints on the media query's change event, which the browser fires at its next rendering step: a
+      // fixed 100 ms was too short for a headless Chrome under load, and read the colour before it. Wait for the change,
+      // at most 5 s; the assertion below still decides)
+      await page.waitForFunction((v) => getComputedStyle(R().querySelector('#yes')).color === v, { timeout: 5000, polling: 50 }, NEAR_BLACK).catch(() => {});
       const after = await page.evaluate(() => { const v = getComputedStyle(R().querySelector('#yes')).color; close1(); return v; });
       assert.deepEqual([live, after], [WHITE, NEAR_BLACK]);
       await page.close();

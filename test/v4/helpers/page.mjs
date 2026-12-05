@@ -75,8 +75,13 @@ export function connectionStandIn(value = null, online = true) {
   const nav = globalThis.navigator;
   const had = Object.getOwnPropertyDescriptor(nav, 'connection');
   const hadOnline = Object.getOwnPropertyDescriptor(nav, 'onLine');
-  const s = { reads: 0, value, online };
-  Object.defineProperty(nav, 'connection', { configurable: true, get() { s.reads++; return s.value === null ? undefined : s.value; } });
+  // reads: what could decide a wait (saveData, effectiveType, metered, ...); 4.0.5 reads `type` alone, the connection
+  // type that section 35 keeps P and its memory per (SPLIT_40.md 35.6), never a reason to wait (typeReads)
+  const s = { reads: 0, typeReads: 0, value, online };
+  Object.defineProperty(nav, 'connection', { configurable: true, get() {
+    if (s.value === null) return undefined;
+    return new Proxy(s.value, { get(t, k) { if (k === 'type') s.typeReads++; else s.reads++; return t[k]; } });
+  } });
   Object.defineProperty(nav, 'onLine', { configurable: true, get() { return s.online; } });
   return Object.assign(s, {
     set(v, o = true) { s.value = v; s.online = o; },

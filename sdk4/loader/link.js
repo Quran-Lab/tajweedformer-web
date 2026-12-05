@@ -7,7 +7,7 @@ import { Endpoints, FRAME_SWITCH_MS, FRAME_TIMEOUT_MS } from '../shared/endpoint
 const HIDDEN = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;z-index:-1';
 
 /** No hello for this long after a host's frame was opened: the next host's frame is opened beside it (the first hello
- * wins). 4 s, so the second host has taken over within 5 s of the start (Stage B, 11-18), the third at 8 s (28.6). */
+ * wins). 4 s, so the second host has taken over within 5 s of the start, the third at 8 s (28.6). */
 export const SWITCH_MS = FRAME_SWITCH_MS;
 /** No hello from any host this long: the origin check says why. 24 s with five hosts: 8 s after the last one (28.6). */
 export const TIMEOUT_MS = FRAME_TIMEOUT_MS;
@@ -60,7 +60,7 @@ export function openFrame(o) {
       // addressed to that frame's origin only
       f.iframe.contentWindow.postMessage({ ql: ACK, api: API, nonce: d.nonce, opts: o.opts || {} }, f.origin, [ch.port2]);
       const rpc = caller(ch.port1);
-      // the frame stays hidden whatever it asks: the Turnstile check is invisible (18.4.9; owner, 11-18)
+      // the frame stays hidden whatever it asks: the Turnstile check is invisible (18.4.9)
       rpc.onEvent((x) => { if (x.ev === 'frame') f.iframe.style.cssText = HIDDEN; });
       resolve({ rpc, iframe: f.iframe, base: f.base, fallback: f.base !== bases[0],
         close() { rpc.fail(new TajweedError('invalid_argument', { detail: 'this client is closed' })); f.iframe.remove(); } });

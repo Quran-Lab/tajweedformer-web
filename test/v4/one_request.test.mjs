@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient, ANSWER_WAIT_MS } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -24,8 +24,8 @@ const BLOCK = 4 * 1024 * 1024;
 const LARGEST = 'c16_l64/layers.zfw.qle';
 
 async function load(srv, { kv = new MemoryKV(), files = new MemoryFiles(), ifRange = false } = {}) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
-    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, download: { pausesMs: [1, 1, 1, 1, 1], stallMs: 5000 }, ...(ifRange ? { ifRange } : {}) });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
+    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, download: { pausesMs: [1, 1, 1, 1, 1], stallMs: ANSWER_WAIT_MS }, ...(ifRange ? { ifRange } : {}) }));
   await c.init();
   return c;
 }

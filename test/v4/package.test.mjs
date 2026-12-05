@@ -28,7 +28,9 @@ const OBJECTS = ['TajweedAnalytics', 'TajweedSharing', 'TajweedTokens', 'Tajweed
 const DATA = ['TajweedClientOptions', 'TajweedSessionOptions', 'TajweedChunk', 'TajweedEvent', 'TajweedDecoded', 'TajweedToken', 'TajweedWord',
   'TajweedFrame', 'TajweedHead', 'TajweedBackend', 'TajweedDiagnosis', 'TajweedReference', 'RecitedOutcome',
   // 4.0.2 (ERRORS_40.md 24.13): the cause on a TajweedError
-  'TajweedErrorCause'];
+  'TajweedErrorCause',
+  // 4.1.0: the records of the whole reference data
+  'TajweedReferenceWord', 'TajweedReferenceUnitFlags', 'TajweedReferenceMadd', 'TajweedReferenceForm', 'TajweedReferenceCrossAyah', 'TajweedMaddClass', 'TajweedMaddKind'];
 
 // every module specifier of a source text: import ... from 'x', export ... from 'x', import 'x', import('x')
 function specifiers(src) {

@@ -1,7 +1,7 @@
 // SDK 4.0.2, STEERING_40.md 34.6: per models host per UTC day, the download counts (files, bytes,
 // requests, unreachable, hedged and slow_switches always 0, time to first status and rate histograms), measured in the
 // frame's download code (Controller._get; the Node path is the same code) and kept in the day's telemetry record from
-// the first page load, and sent with the day's telemetry (qlab-api takes `hosts` on POST /v1/events from 2026-11-21; the
+// the first page load, and sent with the day's telemetry (the server takes `hosts` on POST /v1/events; the
 // switch SEND_HOSTS is on, and these tests set it per instance). The body sent is checked against
 // vectors/steering_40.json `telemetry` (the accepted bodies, and none of the refused ones).
 import { test } from 'node:test';
@@ -11,6 +11,7 @@ import { Telemetry4, hostsValid, SEND_HOSTS, HOST_TTFB_MS, HOST_KBPS } from '../
 import { Controller } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV, StateStore } from '../../sdk4/frame/stores.js';
 import { ROLES } from '../../sdk4/shared/endpoints.js';
+import { ANSWER_WAIT_MS } from './helpers/fake-api.mjs';
 
 const V = JSON.parse(readFileSync(new URL('../vectors40/steering_40.json', import.meta.url), 'utf8')).telemetry;
 const [C1, C2] = ROLES.models;
@@ -26,12 +27,14 @@ test('34.6: the bucket edges are the contract\'s; the switch is on in 4.0.2, and
 });
 
 test('34.6 vectors: the body check takes every accepted case and none of the refused ones', () => {
-  for (const c of V.cases) assert.equal(hostsValid(c.hosts), c.accepted, c.name);
+  // 34.6's 11 cases (the file goes on with 34.9's and 34.9.7's, replayed where the SDK takes them)
+  assert.ok(V.cases.length >= 11);
+  for (const c of V.cases.slice(0, 11)) assert.equal(hostsValid(c.hosts), c.accepted, c.name);
 });
 
 // a frame download set: the controller's _get on a fake clock, a Telemetry4 on memory (the switch as asked)
 async function downloader(fetch, clock, { sendHosts = true } = {}) {
-  const c = new Controller({ key: KEY, site: 'https://app.example', files: new MemoryFiles(), kv: new MemoryKV(), clock, download: { pausesMs: [1, 1, 1, 1, 1], stallMs: 60_000 }, endpoints: { headMs: 60_000 } });
+  const c = new Controller({ key: KEY, site: 'https://app.example', files: new MemoryFiles(), kv: new MemoryKV(), clock, download: { pausesMs: [1, 1, 1, 1, 1], stallMs: ANSWER_WAIT_MS }, endpoints: { headMs: ANSWER_WAIT_MS } });
   c.state = await StateStore.open(new MemoryKV());
   const state = memState();
   const telemetry = new Telemetry4({ state, platform: 'web', sdkVersion: '4.0.2', clock, sendHosts });
@@ -129,7 +132,7 @@ test('34.6: kept from the first page load; in the sealed body, valid, with the s
     const sealed = state.get('telemetry.sealed').map((r) => JSON.parse(r.body));
     const withHosts = sealed.filter((b) => b.hosts);
     if (!on) assert.equal(withHosts.length, 0, 'off: no body carries hosts');
-    else { assert.equal(withHosts.length, 1); assert.ok(hostsValid(withHosts[0].hosts)); assert.equal(withHosts[0].hosts[0].host, C1); }
+    else { assert.equal(withHosts.length, 1); assert.ok(hostsValid(withHosts[0].hosts, { detail: true })); assert.equal(withHosts[0].hosts[0].host, C1); }
   }
 });
 
@@ -159,7 +162,8 @@ test('34.6 how each count is read: a host that only failed has its entry; a 429 
   };
   const { c, state } = await downloader(fetch, () => now.t);
   await c._get(`https://${C1}${path('a.qle')}`, { size: 512 * 1024 });
-  assert.deepEqual(entry(state, C1), { files: 0, bytes: 0, requests: 1, unreachable: 1, ttfb: Array(9).fill(0), kbps: Array(10).fill(0) }, 'the failed host: its own entry, no status, no rate');
+  // (4.0.5, 34.9.1: and why it failed; a fetch that fails with no cause the platform names is no_answer)
+  assert.deepEqual(entry(state, C1), { files: 0, bytes: 0, requests: 1, unreachable: 1, ttfb: Array(9).fill(0), kbps: Array(10).fill(0), fail: { no_answer: 1 }, moves: { [`${C2} no_answer`]: 1 } }, 'the failed host (34.9.7: the request moved to the next host): its own entry, no status, no rate');
   assert.deepEqual([entry(state, C2).files, entry(state, C2).requests, entry(state, C2).kbps[4]], [1, 1, 1], '512 KiB at 300 kB/s: the 256 to 512 bucket');
   // a 429 (a slow down): a request with a status, not unreachable
   const slow = await downloader(async () => { now.t += 40; return json(429, { error: 'rate_limited' }); }, () => now.t);

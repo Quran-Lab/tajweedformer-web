@@ -1,6 +1,8 @@
-// A request to Quran Lab's API that gets no answer is cut after the frame's bound and read as no answer (ERRORS_40.md
-// 24.3 network); a request with its own signal (a model file under SPEC 16's stall rule) is left to it. Stage B, staging,
-// 11-18: a hanging config route made create() wait 82 s before.
+// A request to Quran Lab's API that gets no answer ends at the hedged connect's budget (ENDPOINTS_40.md 28.12, 4.0.5:
+// 30 s, or 10 s after the last host's start; three times the test's bound here) and is read as no connection
+// (ERRORS_40.md 24.3 connect_timeout: where the connect cannot be seen, no status is no connection; network until
+// 4.0.5); a request with its own signal (a model file under SPEC 16's stall rule) is left to it. Before 4.0.1 a hanging config
+// route made create() wait over a minute.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { QuranLab4, boundedFetch, API_TIMEOUT_MS } from '../../sdk4/frame/api4.js';
@@ -23,14 +25,14 @@ test('the bound is 30 s, as the C SDK\'s API requests', () => {
   assert.equal(API_TIMEOUT_MS, 30_000);
 });
 
-test('an API request with no answer is cut at the bound and is a network failure of its stage', async () => {
+test('an API request with no answer ends at the budget and is a connect_timeout of its stage (28.12)', async () => {
   const s = hanging();
   const ql = new QuranLab4({ key: 'qlk_v1_apps-one_aaaaaaaaaaaaaaaaaaaaaa', site: 'https://app.example', apiUrl: 'https://api.test', fetch: s.fetch,
     state: await StateStore.open(new MemoryKV()), keys: await InstallKeys.create(), autoSend: false, apiTimeoutMs: 150 });
   const t0 = Date.now();
-  await assert.rejects(ql._call('GET', '/v1/config', { auth: 'key' }), (e) => e.qlReport && e.qlReport.stage === 'config' && e.qlReport.reason === 'network');
+  await assert.rejects(ql._call('GET', '/v1/config', { auth: 'key' }), (e) => e.qlReport && e.qlReport.stage === 'config' && e.qlReport.reason === 'connect_timeout');
   const took = Date.now() - t0;
-  // the config request, then the origin check that a request with no answer asks once: each cut at 150 ms
+  // the config request, then the origin check that a request with no answer asks once: each ends at its budget (450 ms)
   assert.ok(took < 2000, `took ${took} ms`);
   assert.ok(s.seen.length >= 1 && s.seen.every((r) => r.signal));
 });

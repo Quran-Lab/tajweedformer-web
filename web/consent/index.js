@@ -409,7 +409,7 @@ export function enableSharing(ql, o = {}) {
    * offered, it is dropped at once and nothing of it is kept. The recognizer never sees it.
    */
   ctl.feed = (samples, sampleRate) => {
-    if (!(samples instanceof Float32Array) || !(sampleRate >= 8000 && sampleRate <= 192000)) throw new TypeError('feed takes a Float32Array and its sample rate');
+    if (!(samples instanceof Float32Array) || !(sampleRate >= 8000 && sampleRate <= 192000)) throw Object.assign(new TypeError('feed takes a Float32Array and its sample rate'), { qlArgument: true });
     if (!state.sharing) { if (ctl.outbox && ctl.outbox.feed) ctl.outbox.feed(new Float32Array(0), sampleRate).catch(() => {}); return; }
     if (takes > 0 || !samples.length) return;
     // the feed is live audio: a buffer over FEED_MAX_S is not, and at most FEED_WAIT_S of audio is on its way

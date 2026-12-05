@@ -9,9 +9,10 @@ import { SdkError } from './controller.js';
 import { ReportError } from '../shared/recited.js';
 
 export function errorOf(e) {
-  if (e instanceof SdkError) return { code: e.code, message: e.message, reason: e.reason || null };
+  // (4.0.5, ERRORS_40 24.14: `words`, a refusal's reason the catalogue has words for, so the app's error says them)
+  if (e instanceof SdkError) return { code: e.code, message: e.message, reason: e.reason || null, ...(typeof e.words === 'string' ? { words: e.words } : {}) };
   if (e instanceof ReportError) return { code: 'invalid_argument', message: e.message, reason: null };
-  const t = toTajweedError(e, { fallback: 'engine_failed', sdk: '4.0.3' });
+  const t = toTajweedError(e, { fallback: 'engine_failed', sdk: '4.1.0' });
   return { code: t.code, message: (e && e.message) || t.message, reason: (e && e.reason) || null };
 }
 
@@ -39,6 +40,12 @@ export function serve(port, ctl, { onClose = null } = {}) {
     takeReport: (a) => ctl.takeReport(a),
     clip: (a) => ctl.clipSamples(a.name),
     reference: (a) => ctl.reference(a),
+    // section 43: the whole reference data from the public pack
+    referenceFetch: () => ctl.referenceFetch(),
+    referenceWords: (a) => ctl.referenceWords(a),
+    referenceCrossAyah: (a) => ctl.referenceCrossAyah(a),
+    referenceNames: () => ctl.referenceNames(),
+    referenceState: () => ctl.referenceState(),
     background: (a) => ctl.background(a),
     foreground: () => ctl.foreground(),
     closeModel: () => { ctl.closeModel(); return {}; },
@@ -48,6 +55,8 @@ export function serve(port, ctl, { onClose = null } = {}) {
     const { id, op, args } = e.data || {};
     if (!OPS.includes(op)) { port.postMessage({ id, ok: false, error: { code: 'invalid_argument', message: `unknown call ${op}` } }); return; }
     // the page's endpoint state: taken at once, never behind a call in flight (a model open can take a while)
+    // 38.4 (4.0.5): the page is hidden or left: the unfinished blocks are written at once, never behind a call in flight
+    if (op === 'background' && typeof ctl.flushPartials === 'function') { try { ctl.flushPartials().catch(() => {}); } catch (_) { /* never in the way */ } }
     if (op === 'endpoints') { let ok = false; try { ok = ctl.adoptEndpoints(args || {}); } catch (_) { ok = false; } port.postMessage({ id, ok: true, value: { adopted: !!ok } }); return; }
     q = q.then(async () => {
       try {

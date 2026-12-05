@@ -1,11 +1,11 @@
-// qlab-api's shared-session routes and the PUTs to R2 (PLATFORM_CLIENT.md section 10; the Swift
+// The API's shared-session routes and the PUTs to R2 (PLATFORM_CLIENT.md section 10; the Swift
 // SDK's ContributionClient). POST /v1/uploads (the session JSON, x-qlab-id) answers presigned PUT
 // URLs for segments 1 to 20, each for its own key v1/{id}/seg-NNNNN.opus (content-type audio/ogg
 // signed, valid 7 days); POST /v1/uploads/{id}/urls?from=n answers the next batch, or fresh URLs for
 // the same numbers. Segments go straight to R2 as plain PUTs. Nothing is sent at the end.
 import { retryAfterOf } from '../../sdk4/shared/endpoints.js';
 
-export const SDK_VERSION = '4.0.3';
+export const SDK_VERSION = '4.1.0';
 export const INPUT_ROUTES = Object.freeze(['built_in', 'wired', 'usb', 'bluetooth', 'car', 'continuity', 'other', 'unknown']);
 const CONSENT_RE = /^[A-Za-z0-9._-]{1,32}$/;
 const DEVICE_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,23}$/;
@@ -15,7 +15,7 @@ const HEX64 = /^[0-9a-f]{64}$/;
 /** "2026-11-07": the UTC day. */
 export const utcDay = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 10);
 
-/** The session JSON sent at the start: exactly the fields of qlab-api's closed schema. consentTextSha256: the
+/** The session JSON sent at the start: exactly the fields of the API's closed schema. consentTextSha256: the
  * hash of an app's own wording the learner agreed to (2.0.1), sent next to consent_version only then. */
 export function sessionJson({ modelRevision = null, backend = 'exact', weightsSha256 = null, sdkVersion = SDK_VERSION,
   consentVersion = null, consentTextSha256 = null, contributor, day, deviceClass, osMajor, inputSampleRate, inputRoute = 'unknown',

@@ -126,7 +126,7 @@ async function api({ serverNow = Date.now(), issuedAt = Math.floor(Date.now() / 
     const u = new URL(url);
     const h = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
     const json = (s, b) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json', ...(date ? { date: new Date(serverNow).toUTCString() } : {}) } });
-    if (u.pathname === '/v1/attest') return json(200, { token: 'tok', expires_in: 86400 });
+    if (u.pathname === '/v1/attest') return json(200, { token: 'qlt_tok', expires_in: 86400 });
     if (u.pathname === '/v1/register') return json(200, {});
     if (u.pathname === '/v1/events' || u.pathname === '/v1/issues') return json(202, {});
     if (u.pathname === '/v1/config') {

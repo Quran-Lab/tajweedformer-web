@@ -27,7 +27,7 @@ import { TajweedHeads } from '../../web/api/heads.js';
 import { TajweedError, invalid } from '../../web/api/errors.js';
 import { MODEL_VERSION_RE } from '../../web/tajweed/manifest.js';
 
-export const SDK_VERSION = '4.0.3';
+export const SDK_VERSION = '4.1.0';
 export const API = 4;
 const MADE = Symbol('TajweedClient.create');
 const APP_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
@@ -177,6 +177,8 @@ export class TajweedClient {
       storage: await this.storage().catch(() => ({ models: [], sharingQueueBytes: 0 })),
       lastError: this._lastError,
       lease: w ? w.lease : null,
+      // DIAGNOSIS_40 25 and 25.4 (4.0.5): the protected model's state and the last lease attempt that brought no lease
+      ...(w && w.protected ? { protected: w.protected } : {}),
       // 4.0.1 (28.7): the servers in use; webFrame is the host the engine files come from first
       ...(w && w.endpoints ? { endpoints: { api: w.endpoints.api, models: w.endpoints.models, ...(w.endpoints.webFrame ? { webFrame: w.endpoints.webFrame } : {}),
         lastFailover: w.endpoints.lastFailover || null } } : {}),

@@ -1,5 +1,5 @@
 // Sharing in a real browser (headless Chrome through puppeteer-core): the libopus module loads lazily
-// from dist/, the outbox lives in IndexedDB, a stub fetch stands in for qlab-api and R2. A finished
+// from dist/, the outbox lives in IndexedDB, a stub fetch stands in for the API and R2. A finished
 // session uploads whole; a session left open when the page is closed is recovered and uploaded after
 // a reload (the IndexedDB outbox resumes on the next load). Since 2.0.3: two takes in a row are one
 // recording with its take list, and a hidden page closes the open recording. Skipped without Chrome or
@@ -26,7 +26,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 const PAGE = `<!doctype html><meta charset="utf-8"><title>sharing</title><script type="module">
 import * as S from '/web/sharing/index.js';
 window.S = S;
-// a stub qlab-api and R2 that keeps its state in localStorage, so it survives the reload
+// a stub API and R2 that keeps its state in localStorage, so it survives the reload
 const kv = (k, d) => JSON.parse(localStorage.getItem(k) || JSON.stringify(d));
 const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 window.stubFetch = async (url, init = {}) => {

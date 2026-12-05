@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { webcrypto } from 'node:crypto';
-import { fakeServer, vector, unb64u, sha256 } from './helpers/fake-api.mjs';
+import { fakeServer, vector, unb64u, sha256, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { createCore, CoreError, QLC_D_LEASE_SITE } from '../../sdk4/frame/core.js';
 import { InstallKeys } from '../../sdk4/frame/keys.js';
@@ -44,8 +44,8 @@ test('lease_site.json through this binding: a web lease only on the site it name
 
 const skip = engine && dir ? false : 'no packaged engine or test build';
 const mk = async (srv, o = {}) => {
-  const c = new Controller({ key: srv.apiKey, site: o.site || srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files: o.files || new MemoryFiles(), kv: new MemoryKV(), engine,
-    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false });
+  const c = patient(new Controller({ key: srv.apiKey, site: o.site || srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files: o.files || new MemoryFiles(), kv: new MemoryKV(), engine,
+    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false }));
   await c.init();
   return c;
 };
@@ -54,7 +54,9 @@ test('the site the frame verified binds the lease: a lease for site A is refused
   const srv = await fakeServer({ cdnDir: dir });
   srv.state.leaseSite = 'https://a.example'; // the server issued the lease for site A
   const c = await mk(srv, { site: srv.site }); // this frame verified site B (srv.site)
-  await assert.rejects(c.openModel(), (e) => e instanceof SdkError && e.code === 'server_rejected' && /another site/.test(e.message));
+  // (4.0.5, ATTEST_40.md 40.5: the Core's refusal at the accept is invalid_answer, its check site_mismatch, download_failed;
+  // each api host is asked, 4.0.2 gave server_rejected)
+  await assert.rejects(c.openModel(), (e) => e instanceof SdkError && e.code === 'download_failed' && e.why === 'invalid_answer' && e.error_code === 'site_mismatch' && /another site/.test(e.message));
   assert.deepEqual(Object.values(c.state.get('telemetry.days'))[0].v4.lease_failed, { refused: 1 });
   await c.close();
   // the same server and lease, on the site it names: accepted
@@ -67,7 +69,7 @@ test('the site the frame verified binds the lease: a lease for site A is refused
 test('a version 1 web lease (no site) is refused by the 4a5663c Core', { skip }, async () => {
   const srv = await fakeServer({ cdnDir: dir, leaseVersion: 1 });
   const c = await mk(srv);
-  await assert.rejects(c.openModel(), (e) => e.code === 'server_rejected' && /another site/.test(e.message));
+  await assert.rejects(c.openModel(), (e) => e.code === 'download_failed' && e.error_code === 'site_mismatch' && /another site/.test(e.message));
   await c.close();
 });
 
@@ -105,7 +107,7 @@ test('the reference data on storage the Core can read only while the frame has i
   const c = await mk(srv, { files });
   await c.openModel();
   // 4.0.0 called the Core with the files closed: the read failed, the Core marked the reference failed for the life of
-  // the model, and every call was reference_missing (Gate C, 11-20)
+  // the model, and every call was reference_missing
   let opens = files.opens;
   const r = await c.reference({ surah: 1, ayah: 1 });
   assert.ok(r.units.length > 4 && r.wordCount >= 4, JSON.stringify(r).slice(0, 120));

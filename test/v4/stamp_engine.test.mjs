@@ -3,10 +3,11 @@
 // contract's test key; nothing reaches Quran Lab.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import { stampSource, verifyServedEngine, ENGINE_FILE } from '../../scripts/stamp-engine.mjs';
-import { engineIndexText } from '../../sdk4/shared/engine-index.js';
+import { engineIndexText, verifyEngineIndex, variantFiles } from '../../sdk4/shared/engine-index.js';
+import { QURANLAB_PUBLIC_KEY_HEX } from '../../web/tajweed/manifest.js';
 import { hex } from '../../sdk4/shared/bytes.js';
 import { edSignBytes, signerPub, b64u } from './helpers/fake-api.mjs';
 
@@ -28,9 +29,14 @@ async function host(indexFor) {
   return { fetch, asked, opts: { base: 'https://engine.test/4/engine/', pinned: [hex(PUB)], fetch } };
 }
 
-test('the source tree has one BUILTIN_ENGINE line, null; stamping rewrites that line only', () => {
+test('the source tree has one BUILTIN_ENGINE line, the production engine of 4.1.0; stamping rewrites that line only', () => {
   const src = readFileSync(ENGINE_FILE, 'utf8');
-  assert.match(src, /^export const BUILTIN_ENGINE = null;$/m);
+  // (4.1.0: the release names its engine, 20261205.581d82ad727e, Core 4.1.0-c4; the frame's production bundle the same,
+  // scripts/build_web4.py PRODUCTION_ENGINE)
+  assert.match(src, /^export const BUILTIN_ENGINE = '20261205\.581d82ad727e';$/m);
+  // (scripts/build_web4.py is Quran Lab's own, never in the public copy: checked where it is)
+  const pyUrl = new URL('../../scripts/build_web4.py', import.meta.url);
+  if (existsSync(pyUrl)) assert.match(readFileSync(pyUrl, 'utf8'), /^PRODUCTION_ENGINE = "20261205\.581d82ad727e"$/m);
   const out = stampSource(src, ID);
   assert.match(out, new RegExp(`^export const BUILTIN_ENGINE = '${ID.replace('.', '\\.')}';$`, 'm'));
   const a = src.split('\n'), b = out.split('\n');
@@ -61,4 +67,19 @@ test('only a served build signed with the pinned key, naming the same id, with t
   // signed with a key that is not pinned
   await assert.rejects(verifyServedEngine(ID, { ...good.opts, pinned: ['11'.repeat(32)] }), { code: 'key' });
   await assert.rejects(verifyServedEngine('latest', good.opts), /not an engine id/);
+});
+
+// 4.1.0's production engine (dist/engine/<id>, the signed build as published; not in the repository): its index
+// verifies with Quran Lab's pinned production key and names the Core the release pins, 4.1.0-c4 from c8377a2
+const PROD_DIR = new URL('../../dist/engine/20261205.581d82ad727e/', import.meta.url);
+test('the pinned production engine verifies with the pinned key: 20261205.581d82ad727e, Core 4.1.0-c4 (c8377a2), every file its own hash', { skip: !existsSync(new URL('index.json', PROD_DIR)) && 'no copy of the production engine in dist/engine' }, async () => {
+  const idx = await verifyEngineIndex(JSON.parse(readFileSync(new URL('index.json', PROD_DIR), 'utf8')), [QURANLAB_PUBLIC_KEY_HEX]);
+  assert.equal(idx.engine, '20261205.581d82ad727e');
+  assert.deepEqual([idx.core.release, idx.core.commit], ['4.1.0-c4', 'c8377a2']);
+  assert.ok(variantFiles(idx, 'st') && variantFiles(idx, 'mt'));
+  for (const f of idx.files) {
+    const b = readFileSync(new URL(f.name, PROD_DIR));
+    assert.equal(b.length, f.size, f.name);
+    assert.equal(hex(new Uint8Array(await webcrypto.subtle.digest('SHA-256', b))), f.sha256, f.name);
+  }
 });

@@ -1,4 +1,4 @@
-// Shared sessions end to end against a stub qlab-api and R2 (fetch injected), ported from the Swift
+// Shared sessions end to end against a stub API and R2 (fetch injected), ported from the Swift
 // SDK's SharingTests plus PLATFORM_CLIENT.md sections 8 to 10 for the web: the start (the session
 // JSON, closed schema), segments PUT straight to R2 on their own presigned URLs, the next batch at 5
 // left, fresh URLs on a 403, offline and relaunch, a page closed mid-session, sharing turned off,
@@ -33,7 +33,7 @@ const API = 'https://api.test';
 const ATT = { token: 'qlt_v1.eyJ2IjoxfQ.att', attested: true };
 const UNATT = { token: 'qlt_v1.eyJ2IjoxfQ.web', attested: false };
 
-/** A stub qlab-api and R2. Each batch's URLs carry X-Amz-Signature=b<batch>-<n>. */
+/** A stub API and R2. Each batch's URLs carry X-Amz-Signature=b<batch>-<n>. */
 class Server {
   constructor({ batch = 20, expiresIn = 604800 } = {}) {
     this.batch = batch;
@@ -405,7 +405,7 @@ test('web with upload_trust attested (which it cannot meet): nothing captured, n
   assert.match(c.outbox.uploadAllowed().why, /no attestation/);
 });
 
-test('owner decision 11-07: no upload_trust entry for web means the lower trust tier (capped): the session uploads', { skip }, async () => {
+test('no upload_trust entry for web means the lower trust tier (capped): the session uploads', { skip }, async () => {
   const server = new Server();
   const c = await configure(server, { flags: { contributions: true } });
   await session(c.sharing, 12);

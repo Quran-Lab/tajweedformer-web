@@ -1,4 +1,4 @@
-# @quran-lab/tajweedformer 4.0.3: API
+# @quran-lab/tajweedformer 4.1.0: API
 
 Every public name of the package, generated from [`web/index.d.ts`](../web/index.d.ts) by
 `scripts/make_api_doc.mjs`: do not edit this page by hand. In a browser the hosted loader
@@ -6,7 +6,7 @@ Every public name of the package, generated from [`web/index.d.ts`](../web/index
 same classes, and in Node its `node` entry runs them with a desktop key and its app id. The names and the call order
 are the same in the Android, Apple and C SDKs.
 
-> Type definitions for @quran-lab/tajweedformer 4.0.3 (web API 4): the whole public surface, and nothing else. The package is a thin wrapper that loads Quran Lab's hosted loader; the same names are on globalThis.QuranLab. Five concepts: Client, Model, Session, Heads, Backend. Call order: Client, model, listen, read.
+> Type definitions for @quran-lab/tajweedformer 4.1.0 (web API 4): the whole public surface, and nothing else. The package is a thin wrapper that loads Quran Lab's hosted loader; the same names are on globalThis.QuranLab. Five concepts: Client, Model, Session, Heads, Backend. Call order: Client, model, listen, read.
 
 ## Call order
 
@@ -39,6 +39,13 @@ option either: every app shows the same sharing sheet, and `create()` refuses an
 - [`TajweedTokens`](#tajweedtokens) (interface)
 - [`TajweedCalibration`](#tajweedcalibration) (interface)
 - [`TajweedReference`](#tajweedreference) (interface)
+- [`TajweedReferenceWord`](#tajweedreferenceword) (interface)
+- [`TajweedReferenceUnitFlags`](#tajweedreferenceunitflags) (interface)
+- [`TajweedMaddClass`](#tajweedmaddclass) (type)
+- [`TajweedMaddKind`](#tajweedmaddkind) (type)
+- [`TajweedReferenceMadd`](#tajweedreferencemadd) (interface)
+- [`TajweedReferenceForm`](#tajweedreferenceform) (interface)
+- [`TajweedReferenceCrossAyah`](#tajweedreferencecrossayah) (interface)
 - [`TajweedClip`](#tajweedclip) (interface)
 - [`TajweedSessionOptions`](#tajweedsessionoptions) (interface)
 - [`TajweedModel`](#tajweedmodel) (class)
@@ -177,7 +184,9 @@ export interface TajweedDiagnosis
 - `lastError: TajweedErrorCode | null`: The code of the last TajweedError, or null.
 - `droppedChunks: number`: Waiting chunks dropped because the app did not read `chunks` (at most 256 wait), since the Client was made.
 - `connection: 'unmetered' | 'metered' | 'none' | 'unknown'`: The connection as far as the runtime can tell; 'unknown' in Node and where the browser has no Network Information API. Reported only: no download or upload waits for, or is held by, the kind of network.
-- `endpoints?: { api: string; models: string; webFrame?: string; lastFailover: { role: 'api' | 'models' | 'web_frame'; from: string; to: string | null; reason: string; status: number | null; at: number } | null; }`: 4.0.1: the servers in use: the API and model servers asked first, the frame's server (the engine's in Node), and the last request whose first server could not be reached, or null.
+- `protected?: { keyStore: 'webcrypto'; lease: 'valid' | 'grace' | 'expired' | 'stopped' | 'none'; leaseExpires: number | null; refreshAfter: number | null; graceUntil: number | null; core: string; lastFailure: { stage: string; reason: string; httpStatus: number | null; errorCode: string | null; hostRole: 'api' | 'models' | 'web_frame' | null; fallback: boolean | null; chain: { stage: string; hostRole?: 'api' | 'models' | 'web_frame'; host?: 'first' | 'standby'; httpStatus?: number; reason: string; errorName?: string; errorCode?: string }[]; } | null; }`: 4.0.1: the servers in use: the API and model servers asked first, the frame's server (the engine's in Node), and the last request whose first server could not be reached, or null. 4.0.5: the protected model's state, and the cause of the last attempt of this process that brought no answer for the model (its steps: each server's answer that was not used, by its kind, never its name), or null.
+- `endpoints?: { api: string; models: string; webFrame?: string; /** check (4.0.5): what was wrong with the first server's answer when it was not used (reason invalid_answer), else null. */ lastFailover: { role: 'api' | 'models' | 'web_frame'; from: string; to: string | null; reason: string; status: number | null; at: number; check?: string | null } | null`
+- `}`
 
 ## TajweedSharing
 
@@ -245,15 +254,102 @@ export interface TajweedCalibration
 
 ## TajweedReference
 
-The expected units of each ayah: read-only data from the model's build, downloaded with the model.
+The expected units of each ayah: read-only data from the model's build, downloaded with the model. The reference data of the model (SPEC 13.7; from 4.1.0 the whole table, contract section 43): units() as before, from the table the model build ships; words(), crossAyah() and names() from the public reference pack, which fetch() downloads once (about 1 MB) and removeModels() keeps. The records come from quran-g2p and quran-tajweed-phonetics; the SDK never judges, aligns or compares a take with them: that is the app's own judge's work.
 
 ```ts
 export interface TajweedReference
 ```
 
-- `readonly isDownloaded: boolean`: True: the table comes with the model.
-- `fetch(): Promise<void>`: Resolves at once: the table came with the model.
+- `readonly isDownloaded: boolean`: True when what the reference reads is on the device: the pack the config names, stored.
+- `fetch(): Promise<void>`: Downloads the reference pack the config names, once per install; no request when it is stored.
 - `units(surah: number, ayah: number): Promise<{ units: number[]; words: number[]; wordCount: number }>`: The unit ids of an ayah in reading order (the word bar between words included), each unit's word, the word count.
+- `words(surah: number, ayah: number): Promise<TajweedReferenceWord[]>`: The ayah's phonetic words, in order. reference_missing before fetch() (cause.errorCode pack_download).
+- `crossAyah(surah: number, ayah: number): Promise<TajweedReferenceCrossAyah>`: The forms read in wasl across the ayah's two boundaries.
+- `names(): Promise<string[]>`: The wajh (khilaf reading) names the pack uses, in id order.
+
+## TajweedReferenceWord
+
+One phonetic word of an ayah.
+
+```ts
+export interface TajweedReferenceWord
+```
+
+- `index: number`: The 0-based word, as units() numbers them.
+- `offset: number`: The index in units() of the word's first unit.
+- `units: number[]`: The word's units in the canonical reading: tokens.txt ids, no word bar.
+- `flags: TajweedReferenceUnitFlags[]`: What the reference expects at each unit, one per unit.
+- `madd: TajweedReferenceMadd[]`: The word's madd entries, in unit order.
+- `forms: TajweedReferenceForm[]`: Every legal form of the word, in the table's order, cross-ayah forms last.
+- `stoppableAfter: boolean`: A stop may follow this word (false between the letter names of a muqatta'at word).
+
+## TajweedReferenceUnitFlags
+
+The token flags of a unit, decoded: each class is the index of the head of the same name.
+
+```ts
+export interface TajweedReferenceUnitFlags
+```
+
+- `geminate: boolean`
+- `qalqalahSite: boolean`
+- `qalqalah: number`: 0 none, 1 sughra, 2 kubra (attr_qalqalah).
+- `ghunna: number`: 0 none, 1 plain, 2 mushaddadah, 3 ikhfa, 4 idgham with ghunna (attr_ghunna).
+- `tafkheem: number`: 0 thin, 1 heavy, 2 low heavy (attr_tafkheem).
+
+## TajweedMaddClass
+
+```ts
+export type TajweedMaddClass = 'fixed2' | 'muttasil' | 'free' | 'lazim' | 'consonant_length'
+```
+
+## TajweedMaddKind
+
+```ts
+export type TajweedMaddKind = 'fixed' | 'free'
+```
+
+## TajweedReferenceMadd
+
+A madd entry of a word (43.5.1).
+
+```ts
+export interface TajweedReferenceMadd
+```
+
+- `unit: number`: The index in the word's units.
+- `maddClass: TajweedMaddClass`
+- `kind: TajweedMaddKind`
+- `allowed: number[]`: The counts the rules allow, ascending, each 0 to 7.
+- `accepted: number[]`: The counts a judge accepts, ascending.
+- `canonical: number`: The count of the canonical reading.
+- `maddLetter: boolean`: The unit is a long vowel on a madd letter: the madd ladder applies only to these.
+
+## TajweedReferenceForm
+
+One legal form of a word (43.5.1).
+
+```ts
+export interface TajweedReferenceForm
+```
+
+- `start: 'ibtida' | 'wasl'`
+- `end: 'waqf' | 'wasl'`
+- `mode: 'plain' | 'sukun' | 'rawm' | 'ishmam'`: 'plain' exactly when end is 'wasl'; at a stop 'sukun', 'rawm' or 'ishmam'.
+- `crossAyah: boolean`: The form is read in wasl across the ayah's boundary.
+- `wajh: string | null`: The khilaf reading the form belongs to, one of names(), or null.
+- `units: number[]`: The form's units, no word bar.
+
+## TajweedReferenceCrossAyah
+
+The forms read in wasl across an ayah's two boundaries (43.5.2).
+
+```ts
+export interface TajweedReferenceCrossAyah
+```
+
+- `previous: TajweedReferenceForm[]`: The first word's forms read on from the previous ayah (empty for a surah's first ayah).
+- `next: TajweedReferenceForm[]`: The last word's forms read on into the next ayah (empty for a surah's last ayah).
 
 ## TajweedClip
 
@@ -299,7 +395,7 @@ export declare class TajweedModel
 - `chunkMs(context?: string): number`
 - `readonly tokens: TajweedTokens`
 - `readonly calibration: TajweedCalibration | null`: The model's signed calibration; null only for a build that has none.
-- `readonly reference: TajweedReference | null`: The expected units of each ayah; null only for a build that has none.
+- `readonly reference: TajweedReference | null`: The reference data: the expected units of each ayah, and from 4.1.0 its words, forms and madd entries from the reference pack; null only when the config names no pack for the model and the build has no table of its own.
 - `readonly sampleClips: readonly TajweedClip[]`: The model's sample clips (its self-test set), for listen({ from }).
 - `readonly backend: TajweedBackend`
 - `listen(options?: TajweedSessionOptions & { from?: TajweedClip | Float32Array }): Promise<TajweedSession>`: A Session fed by the microphone (asks for the permission), or by a clip or samples with `from`.
@@ -320,7 +416,7 @@ export declare class TajweedSession
 - `finish(): Promise<TajweedHeads>`: End the take; the take's Heads. On a listen Session it also stops the microphone.
 - `cancel(): Promise<void>`: End the take and keep nothing.
 - `readonly backend: TajweedBackend`
-- `reportRecited(surah: number, ayahFrom: number, ayahTo: number, options?: { outcome?: RecitedOutcome; perAyah?: Record<number, RecitedOutcome> }): void`: Where the learner recited in this take, used only where the SDK could not measure it itself, and optionally how the app judged it (anonymous daily totals; a take is never counted twice). One report per take, until the next take starts.
+- `reportRecited(surah: number, ayahFrom: number, ayahTo: number, options?: { outcome?: RecitedOutcome; perAyah?: Record<number, RecitedOutcome> }): void`: Where the learner recited in this take, and optionally how the app judged it (anonymous daily totals; a take is never counted twice). Reported during the take, or within 30 seconds after it ends and before the next take starts, the range is the take's and the SDK runs no search of its own; without a report the SDK measures the take itself. One report per take: a second replaces the first.
 
 ## RecitedOutcome
 

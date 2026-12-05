@@ -57,7 +57,7 @@ function lockOrigin() {
   };
 }
 
-/** A stub qlab-api and R2: starts, URL batches and PUTs; the objects by key. */
+/** A stub API and R2: starts, URL batches and PUTs; the objects by key. */
 class Server {
   constructor() { this.objects = new Map(); this.starts = 0; this.fetch = this.fetch.bind(this); }
   urls(id, from) {

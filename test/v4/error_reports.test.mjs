@@ -68,6 +68,8 @@ const WEB = {
   'download quota partial': () => tag(named('QuotaExceededError'), { stage: 'download', reason: 'quota' }),
   'download storage partial': () => tag(named('UnknownError'), { stage: 'download', reason: 'storage' }),
   'download refused none': () => DE('http', { status: 403, error: 'model_attestation_required', path: 'c16_l64/model.bin' }),
+  // 4.0.5 (ATTEST_40.md 40.5): a token answer no api host gave in its form: invalid_answer, its check the error_code
+  'attest invalid_answer none': () => Object.assign(new PlatformError(200, 'invalid_answer', 'x'), { stage: 'attest', check: 'schema:token' }),
   'verify hash complete': () => new ModelFolderError('checksum_mismatch', 'x'),
   'storage quota none': () => named('QuotaExceededError'),
   'storage write none': () => tag(named('UnknownError'), { stage: 'storage', reason: 'write' }),
@@ -200,7 +202,7 @@ test('the engine loader: an engine file that does not load is runtime/wasm_fetch
 // The token gates the config (24.4 rule 3a): a token request with no answer is attest/network, one answered 503 is
 // attest/http; a config answered 401 invalid_token with no stop reason is the token's own answer, config/http, never
 // refused. The code the page gets is the same as before: needs_connection for no answer, download_failed for an answer.
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine as testEngine, testBuild } from './helpers/env.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -219,8 +221,8 @@ async function firstStart(fault) {
     if (f === 'none') throw new TypeError('fetch failed');
     return f ? new Response(JSON.stringify(f.body), { status: f.status, headers: { 'content-type': 'application/json' } }) : srv.fetch(url, init);
   };
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch,
-    files: new MemoryFiles(), kv: new MemoryKV(), engine: engine4, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch,
+    files: new MemoryFiles(), kv: new MemoryKV(), engine: engine4, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false }));
   await c.init();
   let err = null;
   try { await c.openModel(); } catch (e) { err = e; }
@@ -369,4 +371,40 @@ test('bodies with host_role and fallback (28.7): the report the SDK builds is th
       assert.ok(!('fallback' in body.error) || typeof body.error.fallback === 'boolean', b.name);
     }
   }
+});
+
+// 4.0.5 (ATTEST_40.md 40.6): errors_40.json's bodies with `chain`: an accepted one is the report this SDK builds from the
+// same occurrence; a chain the server refuses (nine hops, none, a host's name, a field of its own, no reason, a message
+// for a code) never goes out as it is
+test("bodies with chain (40.6): the report the SDK builds is the vector's; a chain the server would refuse never goes out", async () => {
+  const withChain = V.bodies.filter((x) => x.body.error && 'chain' in x.body.error);
+  assert.ok(withChain.length >= 10, `${withChain.length} bodies`);
+  const send = async (b, chain) => {
+    const e = b.body.error;
+    const r = new ErrorReports({ state: memoryState(), clock: () => at(b.body.day), top: () => ({ platform: b.body.platform, sdk_version: b.body.sdk_version, app_version: '1', os_version: b.body.os_version, device_class: b.body.device_class }) });
+    r.occur({ stage: e.stage, reason: e.reason, code: b.body.code, http_status: e.http_status, error_code: e.error_code, host_role: e.host_role, fallback: e.fallback, chain });
+    let body = null;
+    await r.flush(async (x) => { body = x; });
+    return body;
+  };
+  for (const b of withChain) {
+    const body = await send(b, b.body.error.chain);
+    assert.ok(body, `${b.name}: a report`);
+    if (b.accepted) assert.deepEqual(body.error.chain, b.body.error.chain, b.name);
+    else {
+      const c = body.error.chain;
+      assert.ok(c === undefined || (c.length >= 1 && c.length <= 8 && c.every((h) => h.stage && h.reason && (h.host === undefined || h.host === 'first' || h.host === 'standby')
+        && Object.keys(h).every((k) => ['stage', 'host_role', 'host', 'http_status', 'reason', 'error_name', 'error_code'].includes(k)))), `${b.name}: ${JSON.stringify(c)}`);
+    }
+  }
+  // nine hops: the last eight
+  const nine = withChain.find((x) => x.name === 'nine hops');
+  assert.equal((await send(nine, nine.body.error.chain)).error.chain.length, 8);
+  // a later occurrence of the same signature that day replaces the chain (an occurrence's field, 24.5)
+  const r = new ErrorReports({ state: memoryState(), clock: () => at('2026-11-25'), top: () => ({}) });
+  r.occur({ stage: 'lease', reason: 'invalid_answer', code: 'download_failed', http_status: 200, chain: [{ stage: 'lease', reason: 'network' }] });
+  r.occur({ stage: 'lease', reason: 'invalid_answer', code: 'download_failed', http_status: 200, chain: [{ stage: 'lease', reason: 'http', http_status: 503 }] });
+  let body = null;
+  await r.flush(async (x) => { body = x; });
+  assert.deepEqual([body.error.count, body.error.chain], [2, [{ stage: 'lease', http_status: 503, reason: 'http' }]]);
 });

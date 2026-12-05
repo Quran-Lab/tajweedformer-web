@@ -4,10 +4,10 @@
 // next call. Through the real Core: every file that opens is the signed bytes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller, SdkError } from '../../sdk4/frame/controller.js';
-import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
+import { MemoryFiles, MemoryKV, inBuild } from '../../sdk4/frame/stores.js';
 import { QLC } from '../../sdk4/frame/core.js';
 
 const engine = await loadEngine();
@@ -62,8 +62,8 @@ function faulty(srv, plan) {
 }
 
 async function frame(srv, fetch, { kv = new MemoryKV(), files = new MemoryFiles() } = {}) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch, files, kv, engine,
-    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, download: { pausesMs: [5, 10, 20, 40, 80], stallMs: 300, blockBytes: BLOCK } });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch, files, kv, engine,
+    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, download: { pausesMs: [5, 10, 20, 40, 80], stallMs: 300, blockBytes: BLOCK } }));
   await c.init();
   return c;
 }
@@ -116,7 +116,7 @@ test('six failures in one file end the call; the next call goes on from the bloc
   await assert.rejects(a.openModel(), (e) => e instanceof SdkError && e.code === 'download_failed' && /asked 6 times/.test(e.message));
   assert.equal(cdn.of(big.path).length, 6);
   const keptBlocks = Math.floor((6 * 200_000) / BLOCK);
-  const parts = (await files.list()).filter((f) => f.form === QLC.FORM_CDN && f.path.startsWith(`${big.path}.part.`));
+  const parts = (await files.list()).filter((f) => f.form === QLC.FORM_CDN && f.path.startsWith(inBuild(srv.build, `${big.path}.part.`)));
   assert.equal(parts.length, keptBlocks, 'whole blocks kept, as ciphertext');
   await a.close();
   call = 2;
@@ -124,7 +124,7 @@ test('six failures in one file end the call; the next call goes on from the bloc
   await b.openModel();
   assert.equal(cdn.of(big.path)[6].range, `bytes=${keptBlocks * BLOCK}-`, 'the next call starts after the kept blocks');
   assert.equal((await files.list()).filter((f) => f.path.includes('.part.')).length, 0, 'the blocks are dropped');
-  assert.equal(b.state.get(`part:${big.path}`), null);
+  assert.equal(b.state.get(`part:${b._keepOf(big, srv.build).key}`), null);
   await b.close();
 });
 
@@ -160,17 +160,21 @@ test('kept blocks that make a file that is not the signed bytes are dropped; the
   await assert.rejects(a.openModel());
   await a.close();
   // one kept block damaged on the device
-  const p0 = `${big.path}.part.0`;
+  const p0 = inBuild(srv.build, `${big.path}.part.0`);
   const b0 = await files.get(QLC.FORM_CDN, p0);
   const bad = b0.slice(); bad[10] ^= 1;
   await files.put(QLC.FORM_CDN, p0, bad);
   call = 2;
+  // 4.0.5 (CONTINUITY_40 38.5): the next start resumes the owed download from the kept blocks by itself; the file they
+  // make is not the signed bytes, so they are dropped (16.1) and (4.1.0) the file is asked again whole at once, in the
+  // same call, once
+  const asked = cdn.of(big.path).length; // (the resume starts inside init)
   const b = await frame(srv, cdn.fetch, { kv, files });
-  await assert.rejects(b.openModel(), (e) => e.code === 'checksum_mismatch');
-  assert.equal((await files.list()).filter((f) => f.path.includes('.part.')).length, 0);
+  await b._resuming;
+  assert.equal((await files.list()).filter((f) => f.path.includes('.part.')).length, 0, 'the kept blocks are dropped');
+  assert.deepEqual(cdn.of(big.path).slice(asked).map((x) => x.range === null), [false, true], 'from the kept blocks, then the whole file once');
+  const after = cdn.of(big.path).length;
+  await b.openModel();
+  assert.equal(cdn.of(big.path).length, after, 'the app\'s call finds it whole');
   await b.close();
-  const c = await frame(srv, cdn.fetch, { kv, files });
-  await c.openModel();
-  assert.equal(cdn.of(big.path).at(-1).range, null, 'the whole file');
-  await c.close();
 });

@@ -15,7 +15,7 @@ export const API = 4;
 export const HELLO = 'hello';
 export const ACK = 'ack';
 export const OPS = Object.freeze(['init', 'model', 'prefetch', 'storage', 'removeModels', 'diagnose', 'warm', 'start', 'push', 'finish',
-  'cancel', 'reportRecited', 'reportChecks', 'telemetryCount', 'takeReport', 'clip', 'reference', 'background', 'foreground', 'closeModel', 'close', 'endpoints']);
+  'cancel', 'reportRecited', 'reportChecks', 'telemetryCount', 'takeReport', 'clip', 'reference', 'referenceFetch', 'referenceWords', 'referenceCrossAyah', 'referenceNames', 'referenceState', 'background', 'foreground', 'closeModel', 'close', 'endpoints']);
 
 /** The ArrayBuffers of a value, for postMessage's transfer list. */
 export function transferables(x, out = []) {
@@ -43,7 +43,7 @@ export function caller(port) {
     if (!w) return;
     waiting.delete(d.id);
     if (d.ok) w.resolve(d.value);
-    else w.reject(Object.assign(new Error(d.error && d.error.message || 'failed'), { code: d.error && d.error.code, reason: d.error && d.error.reason, qlCause: d.error && d.error.cause }));
+    else w.reject(Object.assign(new Error(d.error && d.error.message || 'failed'), { code: d.error && d.error.code, reason: d.error && d.error.reason, qlCause: d.error && d.error.cause, qlWords: d.error && d.error.words }));
   };
   if (typeof port.start === 'function') port.start();
   return {

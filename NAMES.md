@@ -11,7 +11,7 @@ Every public type and function, and nothing else. The names are the four SDKs';
 | Name | Where | What |
 |---|---|---|
 | `QuranLab.api` | loader | `4` |
-| `QuranLab.version` | loader | `"4.0.3"` (the loader's version; the engine's is in `diagnose().sdk.engine`) |
+| `QuranLab.version` | loader | `"4.1.0"` (the loader's version; the engine's is in `diagnose().sdk.engine`) |
 | `QuranLab.v4` | loader | the same object, by API number |
 | `LOADER_URL` | npm | `"https://web.quranlab.ai/4/loader.js"` |
 | `API` | npm | `4` |
@@ -40,6 +40,7 @@ Every public type and function, and nothing else. The names are the four SDKs';
 | `model.tokens` (`TajweedTokens`) | `count`, `blank`, `wordBar`, `name(id)`, `id(name)` |
 | `model.calibration` (`TajweedCalibration`) | `format`, `sha256`, `text`, `json`, `contexts`, `classes`, `presets`, `context(name)`, `threshold(context, cls, preset)` |
 | `model.sampleClips[i]` (`TajweedClip`) | `name`, `kind`, `durationMs` |
+| `model.reference` (`TajweedReference`) | `isDownloaded`, `fetch()`, `units(surah, ayah)`; 4.1.0: `words(surah, ayah)`, `crossAyah(surah, ayah)`, `names()` |
 
 ## Custom elements (defined by the loader's sharing chunk when a Client starts)
 
@@ -56,7 +57,12 @@ Every public type and function, and nothing else. The names are the four SDKs';
 `onChunk?`, `onEvent?`), `TajweedChunk`, `TajweedEvent`, `TajweedDecoded`, `TajweedToken`, `TajweedWord`,
 `TajweedFrame`, `TajweedHead`, `TajweedBackend`, `TajweedDiagnosis`, `TajweedReference`, `RecitedOutcome`
 (`{ correct: true }` or `{ correct: false, mistakes?, rules? }`), `TajweedErrorCode`, `TajweedErrorCause` (4.0.2: `stage`,
-`reason`, `httpStatus?`, `errorName?`, `errorCode?`, `needs?`).
+`reason`, `httpStatus?`, `errorName?`, `errorCode?`, `needs?`), and 4.1.0's records of the reference data (contract
+REFERENCE_FULL.md 43.6): `TajweedReferenceWord` (`index`, `offset`, `units`, `flags`, `madd`, `forms`, `stoppableAfter`),
+`TajweedReferenceUnitFlags` (`geminate`, `qalqalahSite`, `qalqalah`, `ghunna`, `tafkheem`), `TajweedReferenceMadd` (`unit`,
+`maddClass`, `kind`, `allowed`, `accepted`, `canonical`, `maddLetter`), `TajweedReferenceForm` (`start`, `end`, `mode`,
+`crossAyah`, `wajh`, `units`), `TajweedReferenceCrossAyah` (`previous`, `next`), `TajweedMaddClass` (`'fixed2'`,
+`'muttasil'`, `'free'`, `'lazim'`, `'consonant_length'`) and `TajweedMaddKind` (`'fixed'`, `'free'`).
 
 ## Changed from 3.x
 

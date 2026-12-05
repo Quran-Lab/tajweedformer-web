@@ -1,4 +1,4 @@
-// 503 lease_unavailable (qlab-api, 11-18: the lease route's answer when a dependency is down and no fallback is left,
+// 503 lease_unavailable (the lease route's answer when a dependency is down and no fallback is left,
 // with Retry-After: 30): the server cannot answer now, never a refusal. The frame keeps every lease it holds and the
 // model's files, hands nothing to the Core (the piece in force stays), asks again after Retry-After, and the page's
 // call fails with download_failed (never invalid_key or server_rejected) only when there is no valid lease to open on.
@@ -7,7 +7,7 @@
 // 3): 4.0.1 asked again every 30 s (the Retry-After replaced the step) and forgot it all at a restart.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller, retryAfterS, leaseBackoffS } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -41,9 +41,9 @@ function handTimers() {
 }
 
 async function load(srv, { kv, files, clock, timers = null, random = null }) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
     trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, ...(random ? { random } : {}),
-    clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() }, ...(timers ? { timers } : {}) });
+    clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() + clock.off }, ...(timers ? { timers } : {}) }));
   await c.init();
   return c;
 }

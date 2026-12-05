@@ -1,5 +1,5 @@
-// The frame's stores when the browser's storage fails (R402-3, the hosted patch on 4.0.2; Gate C 11-23: web.ratel and
-// prompter on iOS answered engine_failed, session/other, error_name UnknownError, on 27 % of one site's installs).
+// The frame's stores when the browser's storage fails (since 4.0.2): on iOS a store that refused its writes made the app
+// get engine_failed, reported as session/other with error_name UnknownError.
 // A failure of the origin private file system or of IndexedDB used to escape the frame's call as a raw DOMException:
 // the app got engine_failed, and the report said session/other with no hint of the call. Here:
 //   - every store failure is tagged: stage storage (reason quota, read or write), error_code naming the call, the
@@ -13,7 +13,7 @@
 //     save.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { fakeOpfs, install, dom } from './helpers/fake-opfs.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
@@ -172,8 +172,8 @@ function noise(seconds, seed = 1) {
 }
 
 async function session(srv, { files, kv = new MemoryKV(), leaseStore, extra = {} } = {}) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch,
-    files, kv, engine, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, ...(leaseStore ? { leaseStore } : {}), ...extra });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch,
+    files, kv, engine, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, ...(leaseStore ? { leaseStore } : {}), ...extra }));
   await c.init();
   return c;
 }
@@ -223,7 +223,7 @@ test('an index.json that cannot be written: the model opens all the same, and th
   });
 });
 
-// R402-4 (a): before, storage_full (storage/quota, opfs_put, QuotaExceededError); a full OPFS is now an install that
+// (4.0.2) before, storage_full (storage/quota, opfs_put, QuotaExceededError); a full OPFS is now an install that
 // goes on in memory for the page load, said once silently
 test('a store too small for the model: the install goes on in memory, said once silently (storage/unavailable, opfs_put, QuotaExceededError)', { skip }, async () => {
   await withOpfs({ quota: 600_000 }, async () => {
@@ -271,3 +271,38 @@ for (const mode of ['reject', 'hang']) {
     await Promise.race([c.close(), sleep(5000)]);
   });
 }
+
+test('4.1.0: a Core call opens the handles of its own build\'s files only (open\'s `only`), and reads them; another build\'s are left alone', async () => {
+  await withOpfs({}, async (fs) => {
+    const A = 'a'.repeat(40), B = 'b'.repeat(40);
+    const files = await OpfsFiles.create(NAME);
+    await files.put(QLC.FORM_DEVICE, `${A}/w.bin`, new Uint8Array([1, 2, 3]));
+    await files.put(QLC.FORM_DEVICE, `${B}/w.bin`, new Uint8Array([4, 5, 6]));
+    const before = fs.ops.length;
+    await files.open([], (p) => p.startsWith(`${A}/`));
+    const opened = fs.ops.slice(before).filter((o) => o.startsWith('createSyncAccessHandle'));
+    assert.ok(opened.some((o) => o.includes(encodeURIComponent(`${A}/w.bin`))), opened.join(' | '));
+    assert.ok(!opened.some((o) => o.includes(encodeURIComponent(`${B}/w.bin`))), 'no handle of the other build');
+    const dst = new Uint8Array(3);
+    assert.equal(files.read(QLC.FORM_DEVICE, `${A}/w.bin`, 0, dst), true);
+    assert.deepEqual([...dst], [1, 2, 3]);
+    assert.equal(files.read(QLC.FORM_DEVICE, `${B}/w.bin`, 0, dst), false, 'not opened for this call');
+    await files.close();
+  });
+});
+
+test('two pages of the site write the index: each one\'s files are in it, and a file one of them removed stays removed', async () => {
+  await withOpfs({}, async () => {
+    const a = await OpfsFiles.create(NAME), b = await OpfsFiles.create(NAME);
+    await a.put(QLC.FORM_CDN, 'x', Uint8Array.of(1));
+    await b.put(QLC.FORM_CDN, 'y', Uint8Array.of(2));
+    const c = await OpfsFiles.create(NAME);
+    assert.equal(await c.has(QLC.FORM_CDN, 'x'), true, 'the first page\'s file');
+    assert.equal(await c.has(QLC.FORM_CDN, 'y'), true, 'the second page\'s file');
+    await a.drop(QLC.FORM_CDN, 'x');
+    await b.put(QLC.FORM_CDN, 'z', Uint8Array.of(3)); // (b's index still names x)
+    const d = await OpfsFiles.create(NAME);
+    assert.equal(await d.has(QLC.FORM_CDN, 'x'), false, 'removed by the first page: stays removed');
+    assert.equal(await d.has(QLC.FORM_CDN, 'z'), true);
+  });
+});

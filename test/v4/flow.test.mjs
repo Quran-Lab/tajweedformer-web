@@ -4,10 +4,10 @@
 // mid-take recovered once, a signed stop, and what is stored (ciphertext only).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller, SdkError } from '../../sdk4/frame/controller.js';
-import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
+import { MemoryFiles, MemoryKV, inBuild, buildOf } from '../../sdk4/frame/stores.js';
 import { QLC } from '../../sdk4/frame/core.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,8 +24,8 @@ function noise(seconds, seed = 1) {
 }
 
 async function session(srv, { files = new MemoryFiles(), kv = new MemoryKV(), turnstile = srv.turnstile, leaseStore } = {}) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch,
-    files, kv, engine, trustedKeys: [srv.trustedKey], turnstile, autoSend: false, ...(leaseStore === false ? { leaseStore: false } : {}) });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch,
+    files, kv, engine, trustedKeys: [srv.trustedKey], turnstile, autoSend: false, ...(leaseStore === false ? { leaseStore: false } : {}) }));
   await c.init();
   return c;
 }
@@ -52,7 +52,7 @@ test('a page session: lease with Turnstile, install, open, takes; only ciphertex
   assert.ok(info.calibration && info.calibration.text.startsWith('{'));
   assert.equal(srv.state.leases, 1);
   assert.equal(srv.state.passed.size, 1, 'the first lease of the page session passed Turnstile');
-  // the order (11-14, 4.0.1): attest, config, then the lease and, beside it, the manifest and the files from the
+  // the order (4.0.1): attest, config, then the lease and, beside it, the manifest and the files from the
   // build's model folder, which is the lease answer's base; the manifest is asked before the lease answer is in
   const calls = srv.state.calls;
   const lease = calls.indexOf('POST /v1/model-key'), cfg = calls.indexOf('GET /v1/config'), att = calls.indexOf('POST /v1/attest');
@@ -67,7 +67,9 @@ test('a page session: lease with Turnstile, install, open, takes; only ciphertex
   assert.ok(stored.length >= 6);
   for (const f of stored) {
     const b = await files.get(f.form, f.path);
-    if (f.form === QLC.FORM_PLAIN) { assert.equal(f.path, 'calibration.json'); continue; }
+    // (4.1.0: every file under its build)
+    assert.equal(buildOf(f.path), srv.build, f.path);
+    if (f.form === QLC.FORM_PLAIN) { assert.equal(f.path, inBuild(srv.build, 'calibration.json')); continue; }
     assert.equal(f.form, QLC.FORM_DEVICE, f.path);
     assert.deepEqual([...b.subarray(0, 8)], [0x89, 0x51, 0x4c, 0x45, 0x0d, 0x0a, 0x1a, 0x0a], f.path);
     assert.equal(b[13], 2, `${f.path} is the device form`);

@@ -1,5 +1,55 @@
 # Changelog
 
+## 4.1.0
+
+A new build of the model never stops an app, and the whole reference data. No change is needed in an app; the
+reference data's new calls are additions.
+
+- **A new build of the model never stops an app.** Each build's files are kept apart on the device, the model on the
+  device opens at once while a new build downloads beside it, and the new build is installed between takes and used
+  from a later `client.model()` once it has opened in a trial. That call makes no network request for it. A build that
+  fails its trial is not used, and the model on the device stays, until Quran Lab names another; anything else (no
+  network, a full store, little memory, a take) only puts the update off. The model on the device keeps working
+  offline throughout. (On 2026-12-04 a new build of the same version made every web app fail with "The model folder
+  is damaged"; the hosted SDK has repaired that case since then.)
+- **A model a 4.0 SDK installed keeps working after the update,** with no new download.
+- **The whole reference data.** `model.reference` gives `words(surah, ayah)` (each word's units, what is expected at
+  each unit, its madd entries and every legal form of the word at waqf and in wasl), `crossAyah(surah, ayah)` and
+  `names()`, read from a public reference pack that `model.reference.fetch()` downloads once (about 1 MB) and
+  `removeModels()` keeps. `units()` does not change. The types are `TajweedReferenceWord`, `TajweedReferenceUnitFlags`,
+  `TajweedReferenceMadd`, `TajweedReferenceForm` and `TajweedReferenceCrossAyah`.
+- **The protected engine is 4.1.0-c4.** Its clock is set by Quran Lab's signed time, so a device whose clock runs ahead
+  no longer has a fresh model lease refused.
+- **`prefetch()` while a take runs never fails because a file is in use:** the file waits on the device and is
+  installed at the model's next open.
+- **One ayah search per take.** With `session.reportRecited()`, a range reported during the take, or within 30
+  seconds after it ends and before the next take, is the take's range, and the SDK runs no search of its own for it.
+- **How often each ayah was recited.** The anonymous daily totals now say how many times each ayah was recited, per app
+  and day, for the takes the SDK measured itself (never from `reportRecited`). No audio, and no user or device
+  identifier, is sent.
+- **An answer that cannot be used goes to the next server.** When a Quran Lab server's answer cannot be used (a page
+  that a hotel or airport network shows in its place, or an answer for the model that the protected engine refuses),
+  the SDK asks the next Quran Lab server at once, for the token and the challenge too. If no server's answer can be
+  used, the app gets `download_failed`, never `needs_connection`, and `error.errorCause.errorCode` names what was
+  wrong with the answer.
+- **Error reports carry the steps that led to a failure:** each server's answer that was not used, by the kind of
+  server (a main or a backup server, never its name), so a failure every server shared can be told from one server's.
+- **`diagnose()` gains `protected`:** the protected model's state, and `lastFailure`, the cause of the last attempt of
+  this page or process that brought no answer for the model, with its steps. `endpoints.lastFailover` gains `check`.
+- **When the browser says the network is back,** the SDK asks Quran Lab at once for an answer it is due to ask for.
+- **Slow networks get their model.** On a slow network a Quran Lab server is no longer given up while it is still
+  answering. Before, each server had a short time to start its answer and was then dropped for the next, so on
+  networks where connecting takes longer every server was dropped in turn and the request failed although the network
+  worked. Now the next server is asked beside the slow one and the first answer is used. For a request that must not
+  be sent twice (registering, the token, the lease, analytics, reports, sharing), the next server is first checked
+  with a small request that carries no data of the app, and the request moves there only once that server has
+  answered. Model downloads keep their second request and ask the next servers in turn while none has answered, and
+  none is dropped for being slow. A request with no answer at all from any server now gives up after 30 to 40
+  seconds. Its error report names `connect_timeout`, and the app gets the same error code as before
+  (`needs_connection` when nothing is on the device yet). A model file that gets no new byte for 60 seconds, across
+  all its tries, ends with `download_failed`, so a network that connects but never answers fails in about a minute; a
+  slow download that keeps bringing bytes goes on.
+
 ## 4.0.3
 
 - **Fixed: `model.calibration` was `null` and `model.sampleClips` was empty,** in Node and in browsers, while

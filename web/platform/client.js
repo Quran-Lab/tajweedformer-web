@@ -13,9 +13,10 @@ import { QURANLAB_PUBLIC_KEY_HEX, hexToBytes, bytesToHex } from '../tajweed/mani
 import { noticeSdkLatest } from './update-notice.js';
 import { ErrorReports, classify, webSnapshot, refreshStorageEstimate, tag, telemetryReason, SEND_AFTER_MS } from './error-reports.js';
 import { MODEL_STOP_REASONS, stopReasonOf } from '../api/errors.js';
-import { Endpoints, ROLES, API_BODY_MS, HEAD_MS, retryAfterOf, StepBack } from '../../sdk4/shared/endpoints.js';
+import { Endpoints, ROLES, API_BODY_MS, HEAD_MS, retryAfterOf, StepBack, noStatusReason } from '../../sdk4/shared/endpoints.js';
+import { rejected, jsonCheck, tokenCheck, challengeCheck, chainOf } from '../../sdk4/shared/checks.js';
 
-export const SDK_VERSION = '4.0.3';
+export const SDK_VERSION = '4.1.0';
 // the first host of each role (ENDPOINTS_40.md 28.1): every request to the API goes through the api order of the
 // endpoint set (sdk4/shared/endpoints.js), the first host first, the others when it cannot be reached (28.3)
 export const API_URL = `https://${ROLES.api[0]}`;
@@ -72,7 +73,7 @@ const ORIGIN_CHECK = Object.freeze({
 });
 /** The error reports' stage of a failed API call (ERRORS_40.md 24.3). */
 const STAGE_OF = (path) => (path.startsWith('/v1/config') ? 'config' : path.startsWith('/v1/register') ? 'register'
-  : path.startsWith('/v1/attest') ? 'attest' : path.startsWith('/v1/events') ? 'events' : path.startsWith('/v1/issues') ? null : 'sharing');
+  : path.startsWith('/v1/attest/challenge') ? 'lease' : path.startsWith('/v1/attest') ? 'attest' : path.startsWith('/v1/events') ? 'events' : path.startsWith('/v1/issues') ? null : 'sharing');
 /** A telemetry delta every this long while the app is in use (2.0.1: Quran Lab's choice, 15 minutes). */
 export const DELTA_INTERVAL_MS = 15 * 60_000;
 /** How often the schedule looks at the clock. */
@@ -86,16 +87,28 @@ export class PlatformError extends Error {
 /**
  * 28.3: a 2xx of a JSON route is its answer only when it is JSON (with `field` a string, when named): a captive
  * portal's page, an empty 200 or a token answer without a token is unreachable on that host. 202 and 204 may be empty.
+ * 40.5 (4.0.5): a body that is not JSON names its check, not_json; the token and the challenge have their own
+ * (acceptToken, acceptChallenge).
  */
 export function acceptJson(field = null) {
   return async (res, status) => {
     const text = await res.text();
     if (!text && (status === 202 || status === 204)) return true;
-    try {
-      const j = JSON.parse(text);
-      return j && typeof j === 'object' && (!field || (typeof j[field] === 'string' && j[field] !== '')) ? true : null;
-    } catch (_) { return null; }
+    const j = jsonCheck(text);
+    if (j.check) return rejected(j.check);
+    return j.value && typeof j.value === 'object' && (!field || (typeof j.value[field] === 'string' && j.value[field] !== '')) ? true : null;
   };
+}
+
+/** 40.4 item 3, 40.5 (4.0.5): a 200 of POST /v1/attest is taken only with a token (and, sent with install keys, a
+ * certificate; `cert`: its checks this SDK applies); else the next api host is asked and the check is named. */
+export function acceptToken(installKeys = false, cert = null) {
+  return async (res) => { const c = tokenCheck(await res.text(), installKeys, cert); return c ? rejected(c) : true; };
+}
+
+/** 40.4 item 3, 40.5: a 200 of GET /v1/attest/challenge is taken only with a challenge in the strict form. */
+export function acceptChallenge() {
+  return async (res) => { const c = challengeCheck(await res.text()); return c ? rejected(c) : true; };
 }
 
 const subtle = () => globalThis.crypto.subtle;
@@ -213,7 +226,7 @@ export class QuranLab {
    *   process.env.NODE_ENV is not 'production' where it resolves; a plain browser page stays silent)
    */
   constructor(o) {
-    if (!o || typeof o.key !== 'string' || !/^qlk_v1_/.test(o.key)) throw new TypeError('QuranLab: a developer key qlk_v1_... is needed');
+    if (!o || typeof o.key !== 'string' || !/^qlk_v1_/.test(o.key)) throw Object.assign(new TypeError('QuranLab: a developer key qlk_v1_... is needed'), { qlArgument: true }); // the app's argument (toTajweedError: invalid_argument)
     const inBrowser = typeof globalThis.window !== 'undefined' && !!globalThis.location;
     this.key = o.key;
     this.clock = o.clock || Date.now;
@@ -229,16 +242,23 @@ export class QuranLab {
     this.legacyCdn = !!o.cdnUrl && !o.modelsUrl;
     this.platform = o.platform || 'web';
     this.bundleId = o.bundleId || (inBrowser ? globalThis.location.origin : null);
-    if (!this.bundleId) throw new TypeError('QuranLab: bundleId is needed outside a browser (the origin for a web key, the app id for a desktop key)');
+    if (!this.bundleId) throw Object.assign(new TypeError('QuranLab: bundleId is needed outside a browser (the origin for a web key, the app id for a desktop key)'), { qlArgument: true });
     this.origin = o.origin || null; // Node only: browsers set Origin themselves
     this.appVersion = o.appVersion || '0';
     // 27.1: the app's build (a string, or none); the config request carries both, cleaned, read once here
     this.appBuild = typeof o.appBuild === 'string' ? o.appBuild : null;
+    // PLATFORM_CLIENT 3 and 5 (SDK 4.0.4 pair; web 4.0.5): the package the developer installs, when that is not the SDK
+    // making the request. The web SDK's Node path sends package=web alone (its version is `sdk`); a browser sends none.
+    // The server picks the newest-SDK row (sdk_latest, the setup check) by it: a desktop key used from Node is then
+    // compared with the web SDK, not with the platform's native one
+    this.package = typeof o.package === 'string' && o.package ? o.package : null;
     this.appName = o.appName || null;
-    // every request to an api host through the api order (28.3), each host bounded by 10 s to its status and the
-    // API's 30 s after it; anything else (presigned upload URLs) as it is
+    // every request to an api host through the api order (28.3) and 28.12's hedged connect (4.0.5: the next host
+    // beside a host with no status after 10 s, a budget of 30 s), the API's 30 s after the status; anything else
+    // (presigned upload URLs) as it is. o.probeFetch: the health probe's fetch, with no header of the SDK's (the frame's)
     this.rawFetch = o.fetch || globalThis.fetch.bind(globalThis);
-    this.fetch = this.ep.wrap(this.rawFetch, { bodyMs: Number.isFinite(o.apiTimeoutMs) && o.apiTimeoutMs > 0 ? o.apiTimeoutMs : API_BODY_MS });
+    this.fetch = this.ep.wrap(this.rawFetch, { bodyMs: Number.isFinite(o.apiTimeoutMs) && o.apiTimeoutMs > 0 ? o.apiTimeoutMs : API_BODY_MS,
+      probeFetch: typeof o.probeFetch === 'function' ? o.probeFetch : null });
     this.state = o.state || localState();
     // 28.11 items 2 to 4 (4.0.2): each route's Retry-After hold, and the step back of telemetry and error reports after a
     // 429 (StepBack, each route on its own), are kept in the SDK's state and read back here, so a new page load or
@@ -298,7 +318,13 @@ export class QuranLab {
     // a request answered on another host after its first host was unreachable: one silent report of its stage (28.7)
     if (!this.ep.onFailover) {
       this.ep.onFailover = (f) => this._silent(f.stage, 'failover', { host_role: f.role, fallback: true,
-        ...(f.status ? { http_status: f.status } : {}), error_code: f.reason });
+        ...(f.status ? { http_status: f.status } : {}), error_code: f.reason, ...(chainOf(f.chain) ? { chain: chainOf(f.chain) } : {}) });
+    }
+    // API_40.md 37 (4.0.5): every api request counted in the day's telemetry where it has the counts (the 4.0 frame's
+    // and Node's Telemetry4), each host asked, when it ends
+    if (!this.ep.onApiRequest) {
+      this.ep.onApiRequest = (r) => { const t = this.telemetry; if (t && typeof t.recordApi === 'function') t.recordApi(r); };
+      this.ep.onApiMove = (m) => { const t = this.telemetry; if (t && typeof t.recordApiMove === 'function') t.recordApiMove(m); };
     }
     this._syncEndpoints();
   }
@@ -432,7 +458,8 @@ export class QuranLab {
       // on the key: the origin check tells (once per page load); else the failure stays what it was (the first host's)
       const refused = await this.originCheck();
       if (refused) { if (!refused.stage) refused.stage = stage; throw refused; }
-      throw tag(e, { stage, reason: 'network', host_role: 'api', fallback: !!e.qlFallback });
+      // (28.12, 4.0.5: `connect_timeout` when the first host had no status by the budget's end: no HTTP answer, 24.3)
+      throw tag(e, { stage, reason: noStatusReason(e), host_role: 'api', fallback: !!e.qlFallback, ...(chainOf(e.qlHops) ? { chain: chainOf(e.qlHops) } : {}) });
     }
     const fallback = !!r.qlFallback;
     if (r.status < 400 && auth !== 'none') { this.keyAccepted = true; this.refusedError = null; } // the server answered a call made with this key or its token
@@ -446,6 +473,8 @@ export class QuranLab {
       err.stage = stage;
       err.host_role = 'api';
       err.fallback = fallback;
+      // 40.6 (4.0.5): the request's hops (each host's answer that was not taken), the last 8
+      if (chainOf(r.qlHops)) err.chain = chainOf(r.qlHops);
       // 28.11 (4.0.2): the answer's Retry-After in seconds, for the routes that wait it (events, issues), or null
       err.retryAfter = Number.isFinite(r.qlRetryAfter) ? r.qlRetryAfter : retryAfterOf(r, this.clock());
       // 28.11 item 2: the answer of a route held by an earlier Retry-After, given again with no request
@@ -470,11 +499,13 @@ export class QuranLab {
       }
       throw err;
     }
+    // a 2xx every host gave that is not the route's answer (the first host's, 28.3 item 4): invalid_answer, with the
+    // check it failed (40.5, 4.0.5: until then a JSON answer without what was asked was handed on as the answer)
+    const notTaken = () => Object.assign(new PlatformError(r.status, 'invalid_answer', `the answer is not the route's${r.qlCheck ? ` (${r.qlCheck})` : ''}`),
+      { stage, host_role: 'api', fallback, ...(r.qlCheck ? { check: r.qlCheck } : {}), ...(chainOf(r.qlHops) ? { chain: chainOf(r.qlHops) } : {}) });
+    if (r.qlUnreachable && r.status >= 200 && r.status < 300) throw notTaken();
     if (r.status === 204 || r.status === 304) return null;
-    // a 2xx every host gave that is not the route's answer (the first host's, 28.3 item 4): invalid_answer
-    try { return await r.json(); } catch (_) {
-      throw Object.assign(new PlatformError(r.status, 'invalid_answer', 'the answer is not the route\'s'), { stage, host_role: 'api', fallback });
-    }
+    try { return await r.json(); } catch (_) { throw notTaken(); }
   }
 
   /** An unattested app token (24 h), renewed when under 1 h is left. */
@@ -482,7 +513,7 @@ export class QuranLab {
     const now = this.clock() / 1000;
     const t = this._token || this.state.get('token');
     if (t && t.exp - now > 3600) { this._token = t; return t.token; }
-    const r = await this._call('POST', '/v1/attest', { auth: 'key', body: { platform: this.platform, bundle_id: this.bundleId }, accept: acceptJson('token') });
+    const r = await this._call('POST', '/v1/attest', { auth: 'key', body: { platform: this.platform, bundle_id: this.bundleId }, accept: acceptToken(false) });
     this._token = { token: r.token, exp: now + (r.expires_in || 86400), attested: !!r.attested };
     this.state.set('token', this._token);
     return r.token;
@@ -529,7 +560,7 @@ export class QuranLab {
     }
     // the launch's telemetry and pending reports go in the background: the start never waits for them. A host that
     // keeps no reports (a backup host answers them 503, ENDPOINTS_40.md 28.9) sends the request across every host of
-    // the order, which took 20 s or more a request with the first hosts silent (E7, 11-20); the reports stay queued
+    // the order, which took 20 s or more a request with the first hosts silent ; the reports stay queued
     // and go with a later send, as before
     this.launchSent = this.stopped ? Promise.resolve() : this.sendTelemetry('launch').catch((e) => { this.lastError = e; this.reportFailure(e, { silent: true }); });
     if (this.autoSend) this._startSchedule();
@@ -556,6 +587,8 @@ export class QuranLab {
     const body = { platform: this.platform, bundle_id: this.bundleId, app_version: appValue(this.appVersion) || '0', sdk_version: SDK_VERSION, new_install: newInstall };
     if (this.appName) body.app_name = this.appName;
     if (this.modelRevision) body.model_revision = this.modelRevision;
+    // PLATFORM_CLIENT 5: the same pair as the config's query (sdk_latest_40.json `register`)
+    if (this.package) body.package = this.package;
     const r = await this._call('POST', '/v1/register', { body });
     this.state.set('register.pending_new', null);
     this.state.set('register.day', today);
@@ -646,6 +679,8 @@ export class QuranLab {
     const av = appValue(this.appVersion), ab = appValue(this.appBuild);
     if (av) q.set('app_version', av);
     if (ab) q.set('app_build', ab);
+    // PLATFORM_CLIENT 3: the package after every parameter of before (sdk_latest_40.json `query`)
+    if (this.package) q.set('package', this.package);
     const samePin = saved && (saved.pin || null) === pin;
     const headers = {};
     if (saved && saved.etag && !nearExpiry && samePin) headers['if-none-match'] = saved.etag;
@@ -661,6 +696,7 @@ export class QuranLab {
       err.stage = 'config';
       err.host_role = 'api';
       err.fallback = !!r.qlFallback;
+      if (chainOf(r.qlHops)) err.chain = chainOf(r.qlHops); // 40.6 (4.0.5): each host's answer that was not taken
       if (typeof e.min_sdk === 'string') err.minSdk = e.min_sdk;
       if (typeof e.reason === 'string') err.reason = e.reason;
       const stop = stopReasonOf(err.reason);
@@ -683,7 +719,7 @@ export class QuranLab {
       } catch (e) {
         // a runtime that cannot verify at all is the runtime's limit, not a bad signature (and not offline); either
         // way the launch reports it (3.1.7: an error report, ERRORS_40.md 24.1)
-        if (e && e.name === 'PlatformError') { e.stage = 'config'; e.host_role = 'api'; e.fallback = !!r.qlFallback; }
+        if (e && e.name === 'PlatformError') { e.stage = 'config'; e.host_role = 'api'; e.fallback = !!r.qlFallback; if (chainOf(r.qlHops)) e.chain = chainOf(r.qlHops); }
         throw e;
       }
     }
@@ -794,26 +830,8 @@ export class QuranLab {
   async flush({ keepalive = false } = {}) {
     let sent = 0;
     if (this.stopped) return 0;
-    if (this.telemetry.enabled && this.flags.analytics !== false) {
-      // 28.11 item 4: after a 429 nothing is sent before the step back's time; the reports wait, kept
-      for (const r of this.stepBack.events.left() ? [] : this.telemetry.due()) {
-        try {
-          await this._call('POST', '/v1/events', { body: r.body, keepalive });
-          this.telemetry.dropReport(r.report_id);
-          this.stepBack.events.ok();
-          sent++;
-        } catch (e) {
-          if (e.status === 400 || e.status === 413) {
-            this.telemetry.dropReport(r.report_id);
-            this._silent('events', 'http', { http_status: e.status, error_code: e.code });
-          } else {
-            if (e.status === 429 && !e.held) this.stepBack.events.slowDown(e.retryAfter);
-            this.telemetry.deferReport(r.report_id);
-            break;
-          }
-        }
-      }
-    } else if (this.flags.analytics === false) this.telemetry.clear();
+    if (this.telemetry.enabled && this.flags.analytics !== false) sent = await this._sendReports({ keepalive });
+    else if (this.flags.analytics === false) this.telemetry.clear();
     const issues = this.state.get('issues.queue') || [];
     const keep = [];
     for (const i of issues) {
@@ -829,16 +847,72 @@ export class QuranLab {
     return sent;
   }
 
+  // the sealed telemetry reports that are due, oldest first (flush, and the send after a download)
+  async _sendReports({ keepalive = false } = {}) {
+    let sent = 0;
+    // 28.11 item 4: after a 429 nothing is sent before the step back's time; the reports wait, kept
+    for (const r of this.stepBack.events.left() ? [] : this.telemetry.due()) {
+      try {
+        await this._call('POST', '/v1/events', { body: r.body, keepalive });
+        this.telemetry.dropReport(r.report_id);
+        this.stepBack.events.ok();
+        sent++;
+      } catch (e) {
+        if (e.status === 400 || e.status === 413) {
+          this.telemetry.dropReport(r.report_id);
+          this._silent('events', 'http', { http_status: e.status, error_code: e.code });
+        } else {
+          if (e.status === 429 && !e.held) this.stepBack.events.slowDown(e.retryAfter);
+          this.telemetry.deferReport(r.report_id);
+          break;
+        }
+      }
+    }
+    return sent;
+  }
+
+  /**
+   * STEERING_40.md 34.9.2 (web 4.0.5): a download ended. Today's host counts are sealed alone (Telemetry4.sealHosts)
+   * and sent at once with the bodies already waiting, oldest first; nothing else a send point does happens. A download
+   * that failed (`failed`) then sends the error reports queued, as at a send point of 24.6. Telemetry off: no hosts
+   * body; the error reports still go unless flags.issues is false. Returns the reports accepted.
+   */
+  async sendAfterDownload({ failed = false } = {}) {
+    if (this.stopped) return 0;
+    let sent = 0;
+    if (this.telemetry.enabled && this.flags.analytics !== false && typeof this.telemetry.sealHosts === 'function') {
+      if (this.telemetry.sealHosts()) sent = await this._sendReports();
+    }
+    if (failed) await this.flushErrors().catch(() => 0);
+    return sent;
+  }
+
   /** The sharing controller's issues (a take list refused, a recording that could not start): from 3.1.7 error
    * reports of the stage `sharing` (ERRORS_40.md 24.1), never the older kinds. */
   reportIssue(kind, code) {
     const c = String(code || '');
     // 4.0: the hosted engine that did not load stays an issue of kind engine_failed, which the server's engine
-    // rollback counts by site (qlab-api src/engineRollback.js); it is also an error report when the app is told
+    // rollback counts by site (the server); it is also an error report when the app is told
     if (kind === 'engine_failed' && c.startsWith('engine_load_failed:')) return this._engineIssue(c);
     if (c === 'bad_request:takes') return this._silent('sharing', 'http', { http_status: 400, error_code: 'bad_request' });
     const rest = c.includes(':') ? c.slice(c.indexOf(':') + 1) : c;
     return this._silent('sharing', 'other', /^[A-Za-z0-9_.:-]{1,32}$/.test(rest) ? { error_code: rest } : {});
+  }
+
+  /**
+   * SDK 4.1.0: a new build's trial failed, so the SDK stays on the build in use and the
+   * app is not told: the section 7 issue `update_failed` with the code trial:<stage>:<code>, `revision` the new build's
+   * version. Once per build and install (the caller's failed-build record says it was sent); flags.issues false sends
+   * none. Never an `error` report.
+   */
+  reportUpdateFailed(code, revision) {
+    if (!this.issuesOn || this.flags.issues === false) return false;
+    const c = String(code).replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 64);
+    const q = this.state.get('issues.queue') || [];
+    q.push({ day: utcDay(this.clock()), platform: this.platform, sdk_version: SDK_VERSION, app_version: this.appVersion, os_version: String(this.telemetry.device.os_major),
+      device_class: this.telemetry.device.class, backend: 'exact', ...(revision ? { revision: String(revision) } : {}), kind: 'update_failed', code: c });
+    this.state.set('issues.queue', q.slice(-20));
+    return true;
   }
 
   // the frame's engine_load_failed issue, one per code and UTC day (the 3.x issue body, unchanged)
@@ -940,7 +1014,7 @@ export class QuranLab {
   sharingAllowed() {
     const f = this.config && this.config.flags;
     if (!f || f.contributions !== true) return false;
-    // owner decision (11-07): web and desktop upload at the lower trust tier (`capped`, attested=false);
+    // by design: web and desktop upload at the lower trust tier (`capped`, attested=false);
     // an absent upload_trust entry means that tier; `off` or `attested` (which they cannot meet) mean no
     const trust = (f.upload_trust && f.upload_trust[this.platform]) || 'capped';
     return trust === 'capped';

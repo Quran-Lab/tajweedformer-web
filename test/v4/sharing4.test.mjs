@@ -13,7 +13,7 @@ import { copyFor } from '../../web/consent/index.js';
 import { resetSharingForTests } from '../../web/sharing/index.js';
 import { stubApi, KEY } from '../sharing_stub_api.mjs';
 import { ROOT } from './helpers/env.mjs';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
 import { ROLES } from '../../sdk4/shared/endpoints.js';
@@ -97,8 +97,8 @@ test('a learner who said "Share": the take uploaded as in 3.x, the sheet\'s coun
 const engine = await loadEngine();
 test('the sheet\'s counters land in the engine Worker\'s day; nothing else crosses', { skip: engine && testBuild() ? false : 'no packaged engine or test build' }, async () => {
   const srv = await fakeServer({ cdnDir: testBuild() });
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', fetch: srv.fetch, files: new MemoryFiles(), kv: new MemoryKV(), engine,
-    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', fetch: srv.fetch, files: new MemoryFiles(), kv: new MemoryKV(), engine,
+    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false }));
   await c.init();
   c.telemetryCount({ field: 'share_asked' });
   c.telemetryCount({ field: 'share_yes' });

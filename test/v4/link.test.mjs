@@ -1,4 +1,4 @@
-// The loader's two hosts (sdk4/loader/link.js; plan of 11-18: "the loader switches after 5 s, not 20"): the frame on
+// The loader's two hosts (sdk4/loader/link.js; the loader switches after 5 s, not 20): the frame on
 // web.quranlab.ai first; no hello in 4 s and the same frame on the fallback host is opened beside it; the first frame to
 // say hello is the page's and the other is removed; a hello counts only from a frame this loader opened, stamped with
 // that frame's own origin; no hello from either in 20 s and the origin check says why. A window and a document stand in

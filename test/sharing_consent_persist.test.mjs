@@ -220,7 +220,7 @@ test('upgrade from 3.1.1 to 3.1.2: the state 3.1.1 stored for a yes (under share
   assert.equal(off.asked.length, 0, 'and is not asked after turning it off');
 }));
 
-// ONE_SHEET_40 26.1.4 and Quran Lab's permanent rule (a learner who agreed is never asked again): a yes an SDK 3.x
+// ONE_SHEET_40 26.1.4 (a learner who agreed is never asked again): a yes an SDK 3.x
 // page stored after its guardian sheet, { consent: 'granted', guardian: true }, is a yes like any other in 4.0. It is
 // read as it is: sharing on at once, no ask at the start, after many sessions or by the app's own ask; the recordings
 // go up under the version agreed to. 4.0 never reads `guardian` and writes it back unchanged with every write of the

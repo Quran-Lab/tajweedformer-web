@@ -1,0 +1,697 @@
+{
+ "about": "PLATFORM_CLIENT.md sections 3 and 5 (SDK 4.0.4): the package-aware sdk_latest. Made by tools/sdklatest40.py; do not edit by hand. rows: the sdk_latest table the cases read (without_flutter: the same, no flutter row).",
+ "products": [
+  "android",
+  "apple",
+  "web",
+  "c",
+  "flutter"
+ ],
+ "product_of": {
+  "android": "android",
+  "ios": "apple",
+  "macos": "apple",
+  "web": "web",
+  "windows": "c",
+  "linux": "c"
+ },
+ "allowed": {
+  "android": [
+   "android",
+   "flutter"
+  ],
+  "ios": [
+   "apple",
+   "flutter"
+  ],
+  "macos": [
+   "apple",
+   "web"
+  ],
+  "web": [
+   "web"
+  ],
+  "windows": [
+   "c",
+   "web"
+  ],
+  "linux": [
+   "c",
+   "web"
+  ]
+ },
+ "rows": {
+  "android": {
+   "version": "4.0.4",
+   "severity": "recommended",
+   "required_below": "4.0.0",
+   "changelog_url": "https://github.com/Quran-Lab/tajweedformer-android/releases/tag/4.0.4",
+   "upgrade": "implementation(\"ai.quranlab:tajweedformer:4.0.4\")"
+  },
+  "apple": {
+   "version": "4.0.4",
+   "severity": "recommended",
+   "required_below": "4.0.0",
+   "changelog_url": "https://github.com/Quran-Lab/tajweedformer-apple/releases/tag/4.0.4",
+   "upgrade": ".package(url: \"https://github.com/Quran-Lab/tajweedformer-apple\", from: \"4.0.4\")"
+  },
+  "web": {
+   "version": "4.0.3",
+   "severity": "optional",
+   "required_below": "4.0.0",
+   "changelog_url": "https://github.com/Quran-Lab/tajweedformer-web/releases/tag/4.0.3",
+   "upgrade": "npm install @quran-lab/tajweedformer@4.0.3"
+  },
+  "c": {
+   "version": "4.0.4",
+   "severity": "optional",
+   "required_below": "4.0.0",
+   "changelog_url": "https://github.com/Quran-Lab/tajweedformer-c/releases/tag/4.0.4",
+   "upgrade": "git fetch --tags && git checkout 4.0.4 && git submodule update --init --recursive"
+  },
+  "flutter": {
+   "version": "4.0.3",
+   "severity": "recommended",
+   "required_below": "4.0.0",
+   "changelog_url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3",
+   "upgrade": "quranlab_tajweedformer: ^4.0.3"
+  }
+ },
+ "config": [
+  {
+   "name": "no pair (every SDK before 4.0.4, and native installs): the platform's product, as before",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.3"
+   },
+   "row": "apple",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.4",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-apple/releases/tag/4.0.4"
+   },
+   "changes_answer": false
+  },
+  {
+   "name": "Flutter on iOS: the flutter row, compared with the plugin's version",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.2",
+    "package": "flutter",
+    "package_version": "4.0.2"
+   },
+   "row": "flutter",
+   "compared": "4.0.2",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "Flutter on Android",
+   "rows": "all",
+   "request": {
+    "platform": "android",
+    "sdk": "4.0.3",
+    "package": "flutter",
+    "package_version": "4.0.2"
+   },
+   "row": "flutter",
+   "compared": "4.0.2",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "Flutter up to date: the entry, its own severity (not behind)",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.3",
+    "package": "flutter",
+    "package_version": "4.0.3"
+   },
+   "row": "flutter",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "the web SDK in Node on Windows: the web row, compared with sdk",
+   "rows": "all",
+   "request": {
+    "platform": "windows",
+    "sdk": "4.0.2",
+    "package": "web"
+   },
+   "row": "web",
+   "compared": "4.0.2",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "optional",
+    "url": "https://github.com/Quran-Lab/tajweedformer-web/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "the web SDK in Node on Linux",
+   "rows": "all",
+   "request": {
+    "platform": "linux",
+    "sdk": "4.0.3",
+    "package": "web"
+   },
+   "row": "web",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "optional",
+    "url": "https://github.com/Quran-Lab/tajweedformer-web/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "the web SDK in Node on macOS",
+   "rows": "all",
+   "request": {
+    "platform": "macos",
+    "sdk": "4.0.2",
+    "package": "web"
+   },
+   "row": "web",
+   "compared": "4.0.2",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "optional",
+    "url": "https://github.com/Quran-Lab/tajweedformer-web/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "a browser (platform web) that says web: its own product, nothing changes",
+   "rows": "all",
+   "request": {
+    "platform": "web",
+    "sdk": "4.0.2",
+    "package": "web"
+   },
+   "row": "web",
+   "compared": "4.0.2",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "optional",
+    "url": "https://github.com/Quran-Lab/tajweedformer-web/releases/tag/4.0.3"
+   },
+   "changes_answer": false
+  },
+  {
+   "name": "the platform's own product named: ignored",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.3",
+    "package": "apple",
+    "package_version": "9.9.9"
+   },
+   "row": "apple",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.4",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-apple/releases/tag/4.0.4"
+   },
+   "changes_answer": false
+  },
+  {
+   "name": "a package the platform cannot have (c on iOS): ignored",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.3",
+    "package": "c"
+   },
+   "row": "apple",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.4",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-apple/releases/tag/4.0.4"
+   },
+   "changes_answer": false
+  },
+  {
+   "name": "flutter on Windows: ignored",
+   "rows": "all",
+   "request": {
+    "platform": "windows",
+    "sdk": "4.0.3",
+    "package": "flutter",
+    "package_version": "4.0.2"
+   },
+   "row": "c",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.4",
+    "severity": "optional",
+    "url": "https://github.com/Quran-Lab/tajweedformer-c/releases/tag/4.0.4"
+   },
+   "changes_answer": false
+  },
+  {
+   "name": "not a product (node): ignored, never a 400",
+   "rows": "all",
+   "request": {
+    "platform": "windows",
+    "sdk": "4.0.3",
+    "package": "node"
+   },
+   "row": "c",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.4",
+    "severity": "optional",
+    "url": "https://github.com/Quran-Lab/tajweedformer-c/releases/tag/4.0.4"
+   },
+   "changes_answer": false
+  },
+  {
+   "name": "upper case: ignored",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.3",
+    "package": "FLUTTER",
+    "package_version": "4.0.2"
+   },
+   "row": "apple",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.4",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-apple/releases/tag/4.0.4"
+   },
+   "changes_answer": false
+  },
+  {
+   "name": "a version that is not one: the package holds, sdk is compared",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.2",
+    "package": "flutter",
+    "package_version": "latest"
+   },
+   "row": "flutter",
+   "compared": "4.0.2",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "a build suffix (pub's 4.0.2+1) is read as 4.0.2",
+   "rows": "all",
+   "request": {
+    "platform": "android",
+    "sdk": "4.0.3",
+    "package": "flutter",
+    "package_version": "4.0.2+1"
+   },
+   "row": "flutter",
+   "compared": "4.0.2+1",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "below required_below: required",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.0",
+    "package": "flutter",
+    "package_version": "3.1.0"
+   },
+   "row": "flutter",
+   "compared": "3.1.0",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "required",
+    "url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  },
+  {
+   "name": "a package newer than its row (4.0 rule): no sdk_latest at all",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.4",
+    "package": "flutter",
+    "package_version": "4.0.5"
+   },
+   "row": "flutter",
+   "compared": "4.0.5",
+   "sdk_latest": null,
+   "changes_answer": true
+  },
+  {
+   "name": "no flutter row yet: the platform's product, as before (the pair changes nothing)",
+   "rows": "without_flutter",
+   "request": {
+    "platform": "ios",
+    "sdk": "4.0.3",
+    "package": "flutter",
+    "package_version": "4.0.3"
+   },
+   "row": "apple",
+   "compared": "4.0.3",
+   "sdk_latest": {
+    "version": "4.0.4",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-apple/releases/tag/4.0.4"
+   },
+   "changes_answer": false
+  },
+  {
+   "name": "an SDK before 2.0.0: never an sdk_latest",
+   "rows": "all",
+   "request": {
+    "platform": "ios",
+    "sdk": "1.4.0",
+    "package": "flutter",
+    "package_version": "4.0.3"
+   },
+   "row": "flutter",
+   "compared": "4.0.3",
+   "sdk_latest": null,
+   "changes_answer": true
+  },
+  {
+   "name": "an SDK 3.x through a pair: compared with the package, no 4.0 rule",
+   "rows": "all",
+   "request": {
+    "platform": "android",
+    "sdk": "3.1.6",
+    "package": "flutter",
+    "package_version": "4.0.4"
+   },
+   "row": "flutter",
+   "compared": "4.0.4",
+   "sdk_latest": {
+    "version": "4.0.3",
+    "severity": "recommended",
+    "url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3"
+   },
+   "changes_answer": true
+  }
+ ],
+ "register": [
+  {
+   "name": "the first Flutter registration",
+   "stored": null,
+   "body": {
+    "platform": "ios",
+    "sdk_version": "4.0.4",
+    "package": "flutter",
+    "package_version": "4.0.4"
+   },
+   "stored_after": {
+    "package": "flutter",
+    "version": "4.0.4"
+   }
+  },
+  {
+   "name": "a higher plugin version",
+   "stored": {
+    "package": "flutter",
+    "version": "4.0.3"
+   },
+   "body": {
+    "platform": "ios",
+    "sdk_version": "4.0.4",
+    "package": "flutter",
+    "package_version": "4.0.4"
+   },
+   "stored_after": {
+    "package": "flutter",
+    "version": "4.0.4"
+   }
+  },
+  {
+   "name": "a lower one (an older install): kept",
+   "stored": {
+    "package": "flutter",
+    "version": "4.0.4"
+   },
+   "body": {
+    "platform": "android",
+    "sdk_version": "4.0.4",
+    "package": "flutter",
+    "package_version": "4.0.3"
+   },
+   "stored_after": {
+    "package": "flutter",
+    "version": "4.0.4"
+   }
+  },
+  {
+   "name": "a registration without a pair (an older install): kept",
+   "stored": {
+    "package": "flutter",
+    "version": "4.0.4"
+   },
+   "body": {
+    "platform": "ios",
+    "sdk_version": "4.0.3"
+   },
+   "stored_after": {
+    "package": "flutter",
+    "version": "4.0.4"
+   }
+  },
+  {
+   "name": "Node on Windows: web, its version the sdk_version",
+   "stored": null,
+   "body": {
+    "platform": "windows",
+    "sdk_version": "4.0.2",
+    "package": "web"
+   },
+   "stored_after": {
+    "package": "web",
+    "version": "4.0.2"
+   }
+  },
+  {
+   "name": "an ignored pair (c on iOS): nothing stored, never a 400",
+   "stored": null,
+   "body": {
+    "platform": "ios",
+    "sdk_version": "4.0.4",
+    "package": "c"
+   },
+   "stored_after": null
+  },
+  {
+   "name": "the platform's own product: nothing stored",
+   "stored": null,
+   "body": {
+    "platform": "android",
+    "sdk_version": "4.0.4",
+    "package": "android",
+    "package_version": "4.0.4"
+   },
+   "stored_after": null
+  },
+  {
+   "name": "a bad version: the sdk_version stands for it",
+   "stored": null,
+   "body": {
+    "platform": "ios",
+    "sdk_version": "4.0.4",
+    "package": "flutter",
+    "package_version": 7
+   },
+   "stored_after": {
+    "package": "flutter",
+    "version": "4.0.4"
+   }
+  },
+  {
+   "name": "Node on macOS, a lower version than stored: kept",
+   "stored": {
+    "package": "web",
+    "version": "4.0.2"
+   },
+   "body": {
+    "platform": "macos",
+    "sdk_version": "4.0.1",
+    "package": "web"
+   },
+   "stored_after": {
+    "package": "web",
+    "version": "4.0.2"
+   }
+  }
+ ],
+ "outdated": [
+  {
+   "name": "a Flutter iOS app behind: the flutter row and the pubspec line",
+   "rows": "all",
+   "app": {
+    "platform": "ios",
+    "sdk_version": "4.0.2",
+    "package": {
+     "package": "flutter",
+     "version": "4.0.2"
+    }
+   },
+   "outdated": {
+    "product": "flutter",
+    "current": "4.0.2",
+    "latest": "4.0.3",
+    "severity": "recommended",
+    "upgrade": "quranlab_tajweedformer: ^4.0.3",
+    "changelog_url": "https://github.com/Quran-Lab/tajweedformer-flutter/releases/tag/4.0.3",
+    "migration": false
+   }
+  },
+  {
+   "name": "a Flutter app up to date while the Apple SDK is newer: nothing to say",
+   "rows": "all",
+   "app": {
+    "platform": "ios",
+    "sdk_version": "4.0.3",
+    "package": {
+     "package": "flutter",
+     "version": "4.0.3"
+    }
+   },
+   "outdated": null
+  },
+  {
+   "name": "a Node app on Windows: the npm line",
+   "rows": "all",
+   "app": {
+    "platform": "windows",
+    "sdk_version": "4.0.2",
+    "package": {
+     "package": "web",
+     "version": "4.0.2"
+    }
+   },
+   "outdated": {
+    "product": "web",
+    "current": "4.0.2",
+    "latest": "4.0.3",
+    "severity": "optional",
+    "upgrade": "npm install @quran-lab/tajweedformer@4.0.3",
+    "changelog_url": "https://github.com/Quran-Lab/tajweedformer-web/releases/tag/4.0.3",
+    "migration": false
+   }
+  },
+  {
+   "name": "no pair stored: as before",
+   "rows": "all",
+   "app": {
+    "platform": "ios",
+    "sdk_version": "4.0.2"
+   },
+   "outdated": {
+    "product": "apple",
+    "current": "4.0.2",
+    "latest": "4.0.4",
+    "severity": "recommended",
+    "upgrade": ".package(url: \"https://github.com/Quran-Lab/tajweedformer-apple\", from: \"4.0.4\")",
+    "changelog_url": "https://github.com/Quran-Lab/tajweedformer-apple/releases/tag/4.0.4",
+    "migration": false
+   }
+  },
+  {
+   "name": "a stored flutter pair while no flutter row exists: as before",
+   "rows": "without_flutter",
+   "app": {
+    "platform": "ios",
+    "sdk_version": "4.0.2",
+    "package": {
+     "package": "flutter",
+     "version": "4.0.2"
+    }
+   },
+   "outdated": {
+    "product": "apple",
+    "current": "4.0.2",
+    "latest": "4.0.4",
+    "severity": "recommended",
+    "upgrade": ".package(url: \"https://github.com/Quran-Lab/tajweedformer-apple\", from: \"4.0.4\")",
+    "changelog_url": "https://github.com/Quran-Lab/tajweedformer-apple/releases/tag/4.0.4",
+    "migration": false
+   }
+  }
+ ],
+ "query": [
+  {
+   "name": "a native app (no wrapper): nothing new",
+   "sdk": "4.0.4",
+   "wrapper": null,
+   "node": false,
+   "adds": []
+  },
+  {
+   "name": "the Flutter plugin through the wrapper option",
+   "sdk": "4.0.4",
+   "wrapper": {
+    "name": "flutter",
+    "version": "4.0.4"
+   },
+   "node": false,
+   "adds": [
+    [
+     "package",
+     "flutter"
+    ],
+    [
+     "package_version",
+     "4.0.4"
+    ]
+   ]
+  },
+  {
+   "name": "the web SDK in Node",
+   "sdk": "4.0.3",
+   "wrapper": null,
+   "node": true,
+   "adds": [
+    [
+     "package",
+     "web"
+    ]
+   ]
+  },
+  {
+   "name": "the web SDK in a browser: nothing new",
+   "sdk": "4.0.3",
+   "wrapper": null,
+   "node": false,
+   "adds": []
+  }
+ ]
+}

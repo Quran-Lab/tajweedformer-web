@@ -117,6 +117,11 @@ The same as a page you can run: [examples/quickstart.html](examples/quickstart.h
 `model.session()` and `session.push(float32Samples)`, or `model.listen({ from: samples })`. When your app judges a
 take, `session.reportRecited(surah, from, to, { outcome })` (see "Recited ayat").
 
+Chunks your loop does not read in time: `session.chunks` keeps at most 256 chunks waiting, and past that the oldest
+waiting chunk is dropped (`onChunk` is called for every chunk, so a callback misses none). Each chunk's `index` counts
+up by one from 0 in a take, so a gap between the indexes your loop reads is a drop, seen as it happens. In a browser,
+`client.diagnose()` also counts them (`droppedChunks`).
+
 ## The Content-Security-Policy lines your site needs
 
 If your site sends a Content-Security-Policy, add the lines below. They name every Quran Lab host the SDK may use,

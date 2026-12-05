@@ -12,13 +12,13 @@ export const THEME_PROPERTIES = Object.freeze({
  * unknown key or a value that is not a plain CSS value throws a TypeError; null or {} is the default look. */
 export function themeProperties(theme) {
   if (theme === null || theme === undefined) return {};
-  if (typeof theme !== 'object' || Array.isArray(theme)) throw new TypeError('theme: an object');
+  if (typeof theme !== 'object' || Array.isArray(theme)) throw Object.assign(new TypeError('theme: an object'), { qlArgument: true });
   const out = {};
   for (const [k, v] of Object.entries(theme)) {
-    if (!(k in THEME_PROPERTIES)) throw new TypeError(`theme: unknown key ${k} (${Object.keys(THEME_PROPERTIES).join(', ')})`);
+    if (!(k in THEME_PROPERTIES)) throw Object.assign(new TypeError(`theme: unknown key ${k} (${Object.keys(THEME_PROPERTIES).join(', ')})`), { qlArgument: true });
     if (v === null || v === undefined || v === '') continue;
     if (k === 'cornerRadius' && typeof v === 'number') { out[THEME_PROPERTIES[k]] = `${v}px`; continue; }
-    if (typeof v !== 'string' || /[;{}<>]/.test(v)) throw new TypeError(`theme: ${k} must be a CSS value`);
+    if (typeof v !== 'string' || /[;{}<>]/.test(v)) throw Object.assign(new TypeError(`theme: ${k} must be a CSS value`), { qlArgument: true });
     out[THEME_PROPERTIES[k]] = v;
   }
   return out;

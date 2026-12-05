@@ -1,4 +1,4 @@
-// Pictures of the SDK's sharing sheet in headless Chrome, for the review of its design (3.1.1: the contract's
+// Pictures of the SDK's sharing sheet in headless Chrome, to check its design (3.1.1: the contract's
 // sharing_copy/design). Each picture is the sheet as a page shows it: light and dark, English and Arabic (and
 // the other decks), the default text size and twice it (the browser's own text size, as a learner sets it),
 // a re-ask, a 320 px phone, a 390 by 844 phone and a 1280 by 800 desktop, on a plain page

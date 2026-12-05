@@ -165,6 +165,9 @@ test('one source per take: measured first, the app only where nothing was measur
   const app = takeCounts({ found: false }, report, new Set());
   assert.equal(app.source, 'app'); assert.deepEqual(app.app, { surah: 2, ayahs: 3 }); assert.equal(app.judged.measured, 0);
   assert.equal(takeCounts(null, null).source, 'none');
+  // 4.1.0 (ANALYTICS_40 22.7.2 item 4): a measured range outside the ayah table counts as nothing found
+  assert.equal(takeCounts({ found: true, surah: 1, first: 6, last: 8 }, null).source, 'none');
+  assert.equal(takeCounts({ found: true, surah: 115, first: 1, last: 1 }, checkReport(1, 6, 7)).source, 'app');
 });
 
 test('the 4.0 body: measured ayahs never in reported, the app counts and the judgement always', async () => {
@@ -177,6 +180,8 @@ test('the 4.0 body: measured ayahs never in reported, the app counts and the jud
   t.seal();
   const body = JSON.parse(state.get('telemetry.sealed')[0].body);
   assert.equal(body.ayahs, 7); assert.deepEqual(body.surah_ayahs, { 1: 7 });
+  // 4.1.0 (22.7): each measured ayah once for the take, never the app's; measured, so never in reported
+  assert.deepEqual(body.ayah_counts, { '1:1': 1, '1:2': 1, '1:3': 1, '1:4': 1, '1:5': 1, '1:6': 1, '1:7': 1 });
   assert.equal(body.app_ayahs, 3); assert.deepEqual(body.app_surah_ayahs, { 2: 3 });
   assert.deepEqual(body.reported, ['app_ayahs', 'app_surah_ayahs', 'judged', 'judged_surah_ayahs', 'correct_surah_ayahs', 'judged_tenure']);
   assert.equal(body.sdk_version, '4.0.0');

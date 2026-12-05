@@ -241,7 +241,7 @@ test('28.11 item 6: a 429 with Retry-After: 120 on events: the send point 30 s l
   const fetch = async (url, init = {}) => {
     const p = new URL(url).pathname;
     seen.push(p);
-    if (p === '/v1/attest') return json(200, { token: 'tok', expires_in: 86400 });
+    if (p === '/v1/attest') return json(200, { token: 'qlt_tok', expires_in: 86400 });
     if (p === '/v1/events') return ++events === 1 ? json(429, { error: 'rate_limited' }, { 'retry-after': '120' }) : json(202, { ok: true });
     return json(404, { error: 'not_found' });
   };
@@ -319,13 +319,19 @@ test('28.11 item 4: the step back: Retry-After or 300 s, doubled per 429 in a ro
 
 // ---------------------------------------------------------------- 28.11 item 6: every route, through the SDK's own call
 const memState = () => { const m = new Map(); return { m, get: (k) => (m.has(k) ? structuredClone(m.get(k)) : null), set: (k, v) => { if (v === null || v === undefined) m.delete(k); else m.set(k, structuredClone(v)); } }; };
-const keys = { spki: new Uint8Array(1), signSpki: new Uint8Array(1), installHex: '00', hw: false, attestSig: async () => 'c2ln' };
+const keys = { spki: new Uint8Array(1), signSpki: new Uint8Array(1), installHex: 'ab'.repeat(32), hw: false, attestSig: async () => 'c2ln' };
+// (4.0.5, ATTEST_40.md 40.5: the good answers are of their routes' forms: a token and a certificate for these keys, a
+// challenge in the strict form; the certificate is checked for its form and install hash only)
+const CERT = `${Buffer.from(`quranlab-install-cert 1
+install ${'ab'.repeat(32)}
+exp 2000000000
+`).toString('base64url')}.c2ln`;
 // each route: the client that makes it (4.0's for attest, the challenge and the lease), its call, its good answer
 const ROUTES = [
   ['config', '/v1/config', false, (ql) => ql.refreshConfig(), () => respond({ status: 200, body: 'json' }, 'config')],
   ['register', '/v1/register', false, (ql) => ql.register(), () => json(200, {})],
-  ['attest', '/v1/attest', true, (ql) => { ql._token = null; ql.installCert = null; return ql.token(); }, () => json(200, { token: 'tok', expires_in: 86400 })],
-  ['challenge', '/v1/attest/challenge', true, (ql) => ql.challenge(), () => json(200, { challenge: 'c1.0.a.b' })],
+  ['attest', '/v1/attest', true, (ql) => { ql._token = null; ql.installCert = null; return ql.token(); }, () => json(200, { token: 'qlt_tok', expires_in: 86400, install_cert: CERT })],
+  ['challenge', '/v1/attest/challenge', true, (ql) => ql.challenge(), () => json(200, { challenge: `c1.1795000300.${'A'.repeat(22)}.${'b'.repeat(22)}` })],
   ['lease', '/v1/model-key', true, (ql) => ql.modelKey({ v: 1 }), () => json(200, { v: 1, lease: 'AA', base: 'https://cdn.quranlab.ai/models/x/' })],
   ['events', '/v1/events', false, (ql) => {
     if (!ql.telemetry.reports().length) ql.state.set('telemetry.sealed', [{ report_id: 'r1', day: '2026-11-20', body: JSON.stringify({ day: '2026-11-20' }), attempts: 0, next: 0 }]);
@@ -339,7 +345,7 @@ const ROUTES = [
 
 for (const [name, route, four, call, good] of ROUTES) {
   test(`28.11 item 6, ${name}: a 429 with Retry-After: 90: no request of ${route} for 90 s, a new process 10 s later sends nothing for the remaining 80 s, then one; another host never asked`, async () => {
-    let now = Date.now();
+    let now = Date.UTC(2026, 10, 21, 12);
     const asked = [];
     let first = true;
     const fetch = async (url) => {
@@ -349,7 +355,7 @@ for (const [name, route, four, call, good] of ROUTES) {
         if (first) { first = false; return json(429, { error: 'rate_limited' }, { 'retry-after': '90' }); }
         return good();
       }
-      if (u.pathname === '/v1/attest') return json(200, { token: 'tok', expires_in: 86400 });
+      if (u.pathname === '/v1/attest') return json(200, { token: 'qlt_tok', expires_in: 86400 });
       return json(404, { error: 'not_found' });
     };
     const state = memState();
@@ -387,7 +393,7 @@ for (const name of ['events', 'issues']) {
     let first = true;
     const fetch = async (url, init = {}) => {
       const u = new URL(url);
-      if (u.pathname === '/v1/attest') return json(200, { token: 'tok', expires_in: 86400 });
+      if (u.pathname === '/v1/attest') return json(200, { token: 'qlt_tok', expires_in: 86400 });
       if (u.pathname === route) {
         bodies.push(init.body);
         if (first) { first = false; return json(429, { error: 'rate_limited' }); }
@@ -424,7 +430,7 @@ test('28.11 item 6, uploads: a 429 with Retry-After: 90 on the start of an uploa
     const urls = (id, from) => ({ id, urls: Array.from({ length: 20 }, (_, i) => from + i).map((n) => ({ n, expires_at: Math.floor(now / 1000) + 604800, url: `https://r2.test/v1/${id}/${segmentName(n)}.opus` })) });
     if (u.host === 'r2.test') return new Response('', { status: 200 });
     asked.push(`${u.host}${u.pathname}`);
-    if (u.pathname === '/v1/attest') return json(200, { token: 'tok', expires_in: 86400 });
+    if (u.pathname === '/v1/attest') return json(200, { token: 'qlt_tok', expires_in: 86400 });
     if (u.pathname === '/v1/uploads') return ++starts === 1 ? json(429, { error: 'rate_limited' }, { 'retry-after': '90' }) : json(201, urls(init.headers['x-qlab-id'], 1));
     const m = /^\/v1\/uploads\/([0-9a-f]{32})\/urls$/.exec(u.pathname);
     if (m) return json(200, urls(m[1], Number(u.searchParams.get('from'))));

@@ -1,6 +1,6 @@
 // SDK 2.0.1, the adaptive Opus bitrate of shared sessions: the ladder against the shared vector
 // (bitrate_ladder.json, replayed case by case), which upload answers count as network failures, and the
-// wiring through the real outbox and capture with a stub qlab-api and R2: a failed upload lowers the bitrate
+// wiring through the real outbox and capture with a stub API and R2: a failed upload lowers the bitrate
 // of the next segment a running capture opens, successes raise it again, a backed-up queue lowers it, refusals
 // do not, and each segment's bitrate is in its marker and the outbox item. The stream itself at several
 // bitrates is checked in sharing_ogg_append.test.mjs.
@@ -46,7 +46,7 @@ test('network failures for the ladder: no answer, 408, 5xx; never a refusal', ()
 });
 
 // ------------------------------------------------------------------------------------------------
-// the wiring, against a stub qlab-api and R2
+// the wiring, against a stub API and R2
 
 const API = 'https://api.test';
 class Server {

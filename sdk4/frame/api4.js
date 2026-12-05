@@ -8,13 +8,22 @@
 //     is kept with the lease (lease-store.js): a stored certificate that still has more than 10 minutes is kept over
 //     the `att none` one a new attest answers, so a page load within a Turnstile pass's life needs no new pass;
 //   - GET /v1/attest/challenge and POST /v1/model-key (18.4.4 to 18.4.10).
-import { QuranLab, PlatformError, acceptJson } from '../../web/platform/client.js';
+import { QuranLab, PlatformError, acceptToken, acceptChallenge } from '../../web/platform/client.js';
 import { b64u } from '../shared/bytes.js';
 import { Telemetry4 } from './telemetry4.js';
 import { productOf } from '../../web/platform/telemetry.js';
 import { certField } from './lease-store.js';
 
-export const SDK_VERSION_4 = '4.0.3';
+export const SDK_VERSION_4 = '4.1.0';
+
+// 40.5 cert_format: two base64url parts, the first the certificate's text with its install hash and exp (18.4.3)
+function certFormat(c) {
+  if (typeof c !== 'string') return false;
+  const parts = c.split('.');
+  if (parts.length !== 2 || !parts.every((x) => /^[A-Za-z0-9_-]+$/.test(x))) return false;
+  const install = certField(c, 'install'), exp = certField(c, 'exp');
+  return typeof install === 'string' && /^[0-9a-f]{64}$/.test(install) && typeof exp === 'string' && /^\d{1,12}$/.test(exp);
+}
 export const API_VERSION = 4;
 
 /** A state view that keeps some keys in memory only (the token: per page session in 4.0). */
@@ -28,10 +37,10 @@ function sessionOnly(state, keys) {
 }
 
 // A request to Quran Lab's API (config, register, attest, the challenge, the lease, the origin check, events, reports)
-// goes through the api hosts in their failover order (ENDPOINTS_40.md 28.3, sdk4/shared/endpoints.js): each host has
-// 10 s without a byte before its status, then the next host is asked; after the status, the answer has API_TIMEOUT_MS
-// more, as the C SDK's 30 s. Until 11-18 nothing bounded it: on staging (Stage B) a config route that hung made
-// create() wait 82 s and a fresh model call 40 s more, each until the network gave up. boundedFetch is the bound of
+// goes through the api hosts in their failover order (ENDPOINTS_40.md 28.3, sdk4/shared/endpoints.js): from 4.0.5 a host
+// with no status after 10 s is not cut, the next host starts beside it (28.12), within a budget of 30 s; after the
+// status, the answer has API_TIMEOUT_MS more, as the C SDK's 30 s. Before 4.0.1 nothing bounded it: a config route that hung made create() wait
+// over a minute and a fresh model call longer, each until the network gave up. boundedFetch is the bound of
 // before 4.0.1, kept for a caller of its own: a request that brings its own signal is left to it.
 export const API_TIMEOUT_MS = 30_000;
 export function boundedFetch(f, ms = API_TIMEOUT_MS) {
@@ -54,11 +63,14 @@ export class QuranLab4 extends QuranLab {
     const site = desktop ? null : o.site;
     const raw = o.fetch || globalThis.fetch.bind(globalThis);
     const fetch = desktop ? raw : (url, init = {}) => raw(url, { ...init, headers: { ...(init.headers || {}), 'x-qlab-site': site } });
-    // no analytics option in 4.0 (owner, 11-16): an `analytics` in the options is never read; the signed config's
+    // no analytics option in 4.0: an `analytics` in the options is never read; the signed config's
     // flags.analytics is Quran Lab's only off switch
     const { analytics: _gone, desktop: _d, ...rest } = o;
     const platform = desktop ? desktop.platform : 'web';
-    super({ ...rest, fetch, bundleId: desktop ? desktop.appId : site, platform, state: sessionOnly(o.state, ['token']),
+    // PLATFORM_CLIENT 3 and 5 (web 4.0.5): the Node path names its package, `web`, on the config and register requests;
+    // the frame's (a browser) names none
+    // 28.12 (4.0.5): the health probe goes through the raw fetch: no x-qlab-site, so a browser sends it with no preflight
+    super({ ...rest, fetch, probeFetch: raw, bundleId: desktop ? desktop.appId : site, platform, state: sessionOnly(o.state, ['token']), package: desktop ? 'web' : null,
       apiTimeoutMs: Number.isFinite(o.apiTimeoutMs) ? o.apiTimeoutMs : API_TIMEOUT_MS, lifecycle: { document: null, window: null } });
     this.analyticsOn = true;
     this.site = site;
@@ -73,15 +85,30 @@ export class QuranLab4 extends QuranLab {
   }
 
   /** The app token and the page session's install certificate: POST /v1/attest with the install keys (18.4.3). */
-  async token() {
+  token({ replace = false } = {}) {
     const now = this.clock() / 1000;
     const t = this._token;
-    if (t && t.exp - now > 3600 && this.installCert) return t.token;
+    if (!replace && t && t.exp - now > 3600 && this.usableCert) return Promise.resolve(t.token);
+    // 4.0.5: one attest at a time (the start's resume of an owed download and the launch both need the token, 38.5)
+    if (this._attesting && !replace) return this._attesting;
+    const p = this._attest(now, replace);
+    this._attesting = p;
+    const done = () => { if (this._attesting === p) this._attesting = null; };
+    p.then(done, done);
+    return p;
+  }
+
+  async _attest(now, replace = false) {
     const body = { platform: this.platform, bundle_id: this.bundleId, install_key: b64u(this.keys.spki), install_sign_key: b64u(this.keys.signSpki),
       install_sig: await this.keys.attestSig(null), install_hw: this.keys.hw };
-    const r = await this._call('POST', '/v1/attest', { auth: 'key', body, accept: acceptJson('token') });
+    // 40.4 item 3, 40.5 (4.0.5): a 200 is taken only with a token and the install certificate, of its form and for these
+    // install keys (this SDK pins no certificate key: the server's lease route checks its signature); else the next api
+    // host is asked, and the check is named
+    const cert = { format: certFormat, install: (c) => certField(c, 'install') === this.keys.installHex };
+    const r = await this._call('POST', '/v1/attest', { auth: 'key', body, accept: acceptToken(true, cert) });
     this._token = { token: r.token, exp: now + (r.expires_in || 86400), attested: false };
-    if (typeof r.install_cert === 'string' && !this.certHolds()) this.installCert = r.install_cert;
+    // (`replace`: a certificate the server refused is swapped for the new one in one step, never left empty between)
+    if (typeof r.install_cert === 'string' && (replace || !this.certHolds())) this.installCert = r.install_cert;
     return r.token;
   }
 
@@ -89,18 +116,36 @@ export class QuranLab4 extends QuranLab {
    * that disagrees answers install_cert_invalid, and the certificate is made again). */
   certHolds() {
     const c = this.installCert;
-    if (typeof c !== 'string') return false;
+    if (typeof c !== 'string' || c === this._refusedCert) return false;
     const exp = Number(certField(c, 'exp'));
     return certField(c, 'install') === this.keys.installHex && Number.isFinite(exp) && exp - this.clock() / 1000 > 600;
   }
 
-  /** A fresh certificate (install_cert_invalid): attest again. */
-  async reattest() { this._token = null; this.installCert = null; return this.token(); }
+  /**
+   * A fresh certificate (install_cert_invalid): attest again, the certificate held until the new one replaces it, so an
+   * attempt of another build running meanwhile never sends none.
+   */
+  async reattest(cert = this.installCert) {
+    this.refuseCert(cert);
+    // (the certificate the refused request carried is marked; one another attempt has had since stays, and is used)
+    if (this.usableCert) return this.token();
+    this._token = null;
+    return this.token({ replace: true });
+  }
 
-  /** GET /v1/attest/challenge with the app token (18.4.1 step 3). */
+  /**
+   * The certificate the server refused (install_cert_invalid): never sent or kept again, though it stays until an
+   * attest replaces it (an attempt of another build already under way keeps the one it took). Only the one held is marked:
+   * one no longer held needs no mark, and marking it cleared the mark of a held one the server still refuses.
+   */
+  refuseCert(cert = this.installCert) { if (cert && cert === this.installCert) this._refusedCert = cert; }
+  /** The certificate to send and keep: the one held, unless the server refused it. */
+  get usableCert() { return typeof this.installCert === 'string' && this.installCert !== this._refusedCert ? this.installCert : null; }
+
+  /** GET /v1/attest/challenge with the app token (18.4.1 step 3): a challenge in the strict form, on any api host (40.4). */
   async challenge() {
-    const r = await this._call('GET', '/v1/attest/challenge', { accept: acceptJson('challenge') });
-    if (!r || typeof r.challenge !== 'string') throw new PlatformError(0, 'invalid_answer', 'no challenge in the answer');
+    const r = await this._call('GET', '/v1/attest/challenge', { accept: acceptChallenge() });
+    if (!r || typeof r.challenge !== 'string') throw Object.assign(new PlatformError(200, 'invalid_answer', 'no challenge in the answer'), { stage: 'lease', check: 'schema:challenge' });
     return r.challenge;
   }
 
@@ -131,6 +176,8 @@ export class QuranLab4 extends QuranLab {
     // 28.5: unreachable on every host, the largest Retry-After any of them gave
     if (Number.isFinite(r.qlRetryAfter) && r.qlRetryAfter !== null) retryAfter = String(r.qlRetryAfter);
     // held: the answer of a Retry-After hold (28.11 item 2), given again with no request
-    return { status: r.status, body: json, text, retryAfter, fallback: !!r.qlFallback, value: r.qlValue || null, held: !!r.qlHeld };
+    // 40.5, 40.6 (4.0.5): a 2xx that no host's check took (`unreachable`), the first host's check, and the request's hops
+    return { status: r.status, body: json, text, retryAfter, fallback: !!r.qlFallback, value: r.qlValue || null, held: !!r.qlHeld,
+      unreachable: !!r.qlUnreachable, check: r.qlCheck || null, hops: Array.isArray(r.qlHops) ? r.qlHops : [] };
   }
 }

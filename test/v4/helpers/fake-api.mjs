@@ -1,4 +1,4 @@
-// A stand-in for Quran Lab's API and CDN, for the Node tests: it answers what qlab-api's protected-model branch
+// A stand-in for Quran Lab's API and CDN, for the Node tests: it answers what the API's protected-model routes
 // answers, with the contract's TEST keys only (protected40.py: stream(label, n)), so the
 // real Core (a test release, 4.0.0-c1) accepts its leases. No production endpoint is ever called.
 //
@@ -6,10 +6,32 @@
 import { createHash, createPrivateKey, createPublicKey, sign as edSign, webcrypto } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { HEAD_MS } from '../../../sdk4/shared/endpoints.js';
 
 const subtle = webcrypto.subtle;
 export const CONTRACT = process.env.QL_CONTRACT || '';
 export const vector = (name) => JSON.parse(readFileSync(join(CONTRACT, 'vectors', name), 'utf8'));
+
+/**
+ * The waits on this stand-in's answers, for a Controller whose test does not check them: a test must not depend on a
+ * quiet box. The stand-in answers on the test's own thread, so a stall of the process (a CI box short of CPU or memory:
+ * tens of seconds to minutes) leaves a production bound's timer overdue, and it fires before the answer that was ready
+ * is read: HEAD_MS (10 s) ended the first lease as "no lease now (no answer)". patient(c) makes each wait the test left
+ * at its production value ANSWER_WAIT_MS: the head bound (API and downloads), a download's stall bound, the open's
+ * attempt wait past exp, close()'s wait for an attempt in flight, the lease record's save wait. A value the test set is
+ * its own and stays; `keep` names production waits a test checks ('head', 'stall', 'attempt', 'close', 'save').
+ * Call it before init(): the start asks the API.
+ */
+export const ANSWER_WAIT_MS = 600_000;
+export function patient(c, { keep = [] } = {}) {
+  const k = new Set(keep), o = c.o;
+  if (!k.has('head') && c.ep.headMs === HEAD_MS) c.ep.headMs = ANSWER_WAIT_MS;
+  if (!k.has('stall') && !Number.isFinite((o.download || {}).stallMs)) o.download = { ...(o.download || {}), stallMs: ANSWER_WAIT_MS };
+  if (!k.has('attempt') && !Number.isFinite(o.attemptWaitMs)) o.attemptWaitMs = ANSWER_WAIT_MS;
+  if (!k.has('close') && !Number.isFinite(o.closeWaitMs)) o.closeWaitMs = ANSWER_WAIT_MS;
+  if (!k.has('save') && !Number.isFinite(o.leaseSaveWaitMs)) o.leaseSaveWaitMs = ANSWER_WAIT_MS;
+  return c;
+}
 
 export function stream(label, n) {
   const out = [];
@@ -97,6 +119,17 @@ export function parseCert(c) {
     return Object.fromEntries(lines.slice(1).filter(Boolean).map((l) => [l.slice(0, l.indexOf(' ')), l.slice(l.indexOf(' ') + 1)]));
   } catch (_) { return null; }
 }
+/**
+ * Spec fix 17 (18.4.7.4): the server's signed time for a request whose core carried `clock` (36 bytes, base64url: the
+ * nonce at bytes 4 to 19), for that install: base64url of the text, a dot, base64url of its signature; null without one.
+ */
+export function signTime(clock, installHex, t, seed = SIGNER_SEED) {
+  let rec;
+  try { rec = unb64u(String(clock)); } catch (_) { return null; }
+  if (!rec || rec.length !== 36) return null;
+  const text = u8(`quranlab-time 1\n${b64u(rec.slice(4, 20))}\n${installHex}\n${t}\n`);
+  return b64u(text) + '.' + b64u(edSignBytes(text, seed));
+}
 export function signRefusal(key, reason, installHex, challenge, t, seed = SIGNER_SEED) {
   const text = u8(`quranlab-refusal 1\n${key}\n${reason}\n${installHex}\n${challenge}\n${t}\n`);
   return b64u(text) + '.' + b64u(edSignBytes(text, seed));
@@ -176,17 +209,30 @@ export async function gzipPlainBuild(cdnDir) {
 }
 
 /**
+ * 4.1.0: another build of the test build's model made from its folder: the same files (the same key), the manifest's
+ * `revision` changed and signed again with the test signer, so its build (the manifest's SHA-256) is another. For a
+ * fakeServer's `builds`. Returns { dir, manifestBytes }.
+ */
+export function derivedBuild(cdnDir, revision = 'p3a-derived') {
+  const m = JSON.parse(readFileSync(join(cdnDir, 'manifest.json'), 'utf8'));
+  m.revision = revision;
+  delete m.signature;
+  m.signature = Buffer.from(edSignBytes(manifestText40(m))).toString('base64');
+  return { dir: cdnDir, manifestBytes: u8(JSON.stringify(m, null, 1)) };
+}
+
+/**
  * The fake API and CDN as a fetch function. `cdnDir`: the test build's sdk/v4.0 folder (CDN form). Options:
  * site (the allowed origin), keyId (the API key id), turnstile ('required' | 'off' | 'outage'), stop (a reason: the
- * lease route answers a signed stop), apiKey. Turnstile as qlab-api c261dc2 answers: no token
+ * lease route answers a signed stop), apiKey. Turnstile as the API answers (18.4.9): no token
  * or the token `ts:lease:doubt` (a doubt), and every lease while 'outage', give the 24-hour lease with no page session
  * certificate and `turnstile: unverified`, `turnstile_why`; a token for another cdata is 403 turnstile_failed (forgery).
  */
 export async function fakeServer({ cdnDir, site = 'https://app.example', apiKey = 'qlk_v1_apps-one_aaaaaaaaaaaaaaaaaaaaaa', keyId = 'apps-one',
   turnstile = 'required', now = () => Math.floor(Date.now() / 1000), cdnBase = 'https://cdn.test/models', allowed = null, engineId = '20261114.000000000000', contributions = false, configPatch = null, leaseVersion = 2, dates = true, leaseDays = null,
-  plainGzip = false } = {}) {
+  plainGzip = false, builds = [], reference = null } = {}) {
   // st.pieces: the pieces served in lease answers, one per answer in order (base64url), and the piece ids whose
-  // proofs this server refuses (no digest for this target), as qlab-api's piece rules
+  // proofs this server refuses (no digest for this target), as the API's piece rules
   const plain = plainGzip ? await gzipPlainBuild(cdnDir) : null;
   const manifestBytes = plain ? plain.manifestBytes : new Uint8Array(readFileSync(join(cdnDir, 'manifest.json')));
   const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
@@ -196,13 +242,28 @@ export async function fakeServer({ cdnDir, site = 'https://app.example', apiKey 
   const kcore = await kCore();
   const bk = await buildKey(new Uint8Array(Buffer.from(manifest.encryption.key_id, 'hex')), manifest.model_id, manifest.version);
   const pub = signerPub();
+  // 4.1.0: every build this server serves (`builds`: more of them, { dir } or derivedBuild's { dir, manifestBytes }), by
+  // its id; st.serving is the one the config names (the first until a test sets another, srv.serve)
+  const all = new Map([[build, { build, dir: cdnDir, manifestBytes, manifest, bk, plain }]]);
+  for (const b of builds) {
+    const mb = b.manifestBytes || new Uint8Array(readFileSync(join(b.dir, 'manifest.json')));
+    const mf = JSON.parse(new TextDecoder().decode(mb));
+    const id = hex(sha256(mb)).slice(0, 40);
+    all.set(id, { build: id, dir: b.dir, manifestBytes: mb, manifest: mf, plain: null,
+      bk: await buildKey(new Uint8Array(Buffer.from(mf.encryption.key_id, 'hex')), mf.model_id, mf.version) });
+  }
+  st.serving = build;
   const config = () => {
+    const sv = all.get(st.serving), mfs = sv.manifest;
     const cfgObj = ({ v: 1, expires_at: now() + 86400, flags: { analytics: true, issues: true, contributions },
-      // the 4.0 config (decided 11-14): the build and its key id, no base URL; the model and its folder as production
-      // names them (the lease answer's base below is made from them, as qlab-api makes it)
-      recommended: { model: 'Quran-Lab/v4-test', folder: `sdk/${manifest.model_id}`, revision: build, version: manifest.version, model_id: manifest.model_id,
-        key_id: manifest.encryption.key_id },
-      web: { api: 4, engine: { current: st.engineId || engineId } } });
+      // the 4.0 config: the build and its key id, no base URL; the model and its folder as the server names them (the
+      // lease answer's base below is made from them, as the API makes it)
+      recommended: { model: 'Quran-Lab/v4-test', folder: `sdk/${mfs.model_id}`, revision: sv.build, version: mfs.version, model_id: mfs.model_id,
+        key_id: mfs.encryption.key_id },
+      web: { api: 4, engine: { current: st.engineId || engineId } },
+      // section 43: the reference pack the config names (`reference`: { record, gz }; st.reference false names none,
+      // st.reference an object names that one), last in the body
+      ...(st.reference === false ? {} : st.reference ? { reference: st.reference } : (st.referencePack || reference) ? { reference: (st.referencePack || reference).record } : {}) });
     const body = u8(JSON.stringify(configPatch ? configPatch(cfgObj) : cfgObj));
     // the server's time in Date, as every HTTP answer carries it (the SDK judges expires_at by it when the device
     // clock is off; a browser reads it only when the API exposes it, docs/server-for-web-4.md 3); dates: false leaves it out
@@ -225,12 +286,38 @@ export async function fakeServer({ cdnDir, site = 'https://app.example', apiKey 
     if (st.stopAll && u.pathname.startsWith('/v1/') && !['/v1/origin-check', '/v1/events', '/v1/issues', '/v1/model-key'].includes(u.pathname)) {
       return json(401, { error: 'invalid_key', reason: st.stopAll });
     }
+    // section 43.2: the public pack on every models host, with no key and no token (st.refStatus: that status
+    // instead; st.refCorrupt: one byte changed; st.refBody: those bytes instead, a 200 with their Content-Length, as a
+    // captive portal's page; st.refChunked 'short', 'long' or 'cut': a 200 with no Content-Length, streamed, half the pack,
+    // the pack and more after it, or half the pack and then a broken connection; st.refAsked counts the requests)
+    // (st.referencePack: the same, set after the server was made)
+    const refPack = st.referencePack || reference;
+    if (refPack && u.host === new URL(cdnBase).host && u.pathname.startsWith('/reference/')) {
+      st.refAsked = (st.refAsked || 0) + 1;
+      st.refHeaders = [...(st.refHeaders || []), h];
+      if (st.refStatus) return new Response('not found', { status: st.refStatus });
+      if (u.pathname !== refPack.record.path) return new Response('not found', { status: 404 });
+      if (st.refBody) return new Response(Buffer.from(st.refBody), { status: 200, headers: { 'content-type': 'text/html', 'content-length': String(st.refBody.length), 'access-control-allow-origin': '*' } });
+      if (st.refChunked) {
+        const all = st.refChunked !== 'long' ? refPack.gz.subarray(0, refPack.gz.length >> 1) : Buffer.concat([Buffer.from(refPack.gz), Buffer.from('<html>more</html>'.repeat(64))]);
+        const body = new ReadableStream({ start(c) { for (let i = 0; i < all.length; i += 4096) c.enqueue(new Uint8Array(all.subarray(i, i + 4096))); if (st.refChunked === 'cut') c.error(new TypeError('terminated')); else c.close(); } });
+        return new Response(body, { status: 200, headers: { 'content-type': 'application/gzip', 'access-control-allow-origin': '*' } });
+      }
+      const gz = Buffer.from(refPack.gz);
+      if (st.refCorrupt) gz[gz.length >> 1] ^= 1;
+      return new Response(gz, { status: 200, headers: { 'content-type': 'application/gzip', 'access-control-allow-origin': '*' } });
+    }
     if (String(url).startsWith(cdnBase + '/')) {
       if (!tokenOk() || h['x-qlab-key'] !== apiKey) return json(401, { error: 'invalid_token' });
-      const rel = decodeURIComponent(u.pathname.split(`/${build}/sdk/${manifest.model_id}/`)[1] || '');
-      const p = join(cdnDir, rel);
-      const own = plain && (rel === 'manifest.json' ? manifestBytes : plain.files.get(rel));
-      if (!own && (!rel || !existsSync(p) || (plain && plain.replaced.has(rel)))) return json(404, { error: 'not_found' });
+      // (4.1.0: the build named in the path, one of `all`)
+      const at = /\/([0-9a-f]{40})\/sdk\/[^/]+\/(.*)$/.exec(u.pathname);
+      const one = at && all.get(at[1]);
+      if (!one) return json(404, { error: 'not_found' });
+      const rel = decodeURIComponent(at[2] || '');
+      st.cdnBuilds = [...(st.cdnBuilds || []), one.build];
+      const p = join(one.dir, rel);
+      const own = rel === 'manifest.json' ? one.manifestBytes : one.plain ? one.plain.files.get(rel) : null;
+      if (!own && (!rel || !existsSync(p) || (one.plain && one.plain.replaced.has(rel)))) return json(404, { error: 'not_found' });
       const b = own ? Buffer.from(own) : readFileSync(p);
       st.downloads++; st.bytes += b.length;
       if (!st.ranges && !st.cut) return new Response(b, { status: 200 });
@@ -270,17 +357,17 @@ export async function fakeServer({ cdnDir, site = 'https://app.example', apiKey 
       case 'POST /v1/attest': {
         if (h['x-qlab-key'] !== apiKey) return json(401, { error: 'invalid_key' });
         if (!body.install_key) { // a 3.x attest (the page's sharing link): an unattested app token, no certificate
-          const token = 'tok_page_' + st.tokens.size;
+          const token = 'qlt_page_' + st.tokens.size;
           st.tokens.add(token);
           st.pageAttests = (st.pageAttests || 0) + 1;
           return json(200, { token, expires_in: 86400, attested: false });
         }
         const ih = hex(sha256(unb64u(body.install_key)));
         if (!(await ecdsaOk(body.install_sign_key, body.install_sig, `quranlab-attest 1\n-\n${ih}\n`))) return json(401, { error: 'install_sig_invalid' });
-        const token = 'tok_' + b64u(stream('t' + st.tokens.size + ih, 12));
+        const token = 'qlt_' + b64u(stream('t' + st.tokens.size + ih, 12));
         st.tokens.add(token);
         const t = now();
-        // a desktop app (the Node path): its app id and platform, as qlab-api writes them
+        // a desktop app (the Node path): its app id and platform, as the API writes them
         const desktop = body.platform && body.platform !== 'web';
         const cert = signCert({ app: desktop ? body.bundle_id : site, platform: desktop ? body.platform : 'web', key: keyId, install: ih, sign: hex(sha256(unb64u(body.install_sign_key))), att: 'none', hw: body.install_hw,
           iat: t, exp: t + 30 * 86400, recheck: 0, batch: '-', digest: '-' });
@@ -296,13 +383,17 @@ export async function fakeServer({ cdnDir, site = 'https://app.example', apiKey 
         if (!tokenOk()) return json(401, { error: 'invalid_token' });
         // st.hold: a promise the lease route waits on before it answers (an answer that comes late)
         if (st.hold) await st.hold;
-        // a dependency of the lease route down and no fallback (qlab-api, stream 1 of 11-18): 503 lease_unavailable
+        // a dependency of the lease route down and no fallback : 503 lease_unavailable
         // with Retry-After: 30, so many times
         if (st.leaseUnavailable > 0) { st.leaseUnavailable--; st.unavailableAnswers = (st.unavailableAnswers || 0) + 1; return json(503, { error: 'lease_unavailable' }, { 'retry-after': '30' }); }
         const ih = hex(sha256(unb64u(body.install_key)));
         if (!st.challenges.has(body.challenge)) return json(401, { error: 'challenge_invalid' });
         if (!(await ecdsaOk(body.install_sign_key, body.install_sig, `quranlab-lease-ask 1\n${body.challenge}\n${body.build}\n`))) return json(401, { error: 'install_cert_invalid', why: 'install_sig' });
-        if (st.stop) return json(403, { error: 'invalid_key', reason: st.stop, signed: signRefusal(keyId, st.stop, ih, body.challenge, now()) });
+        // spec fix 17: every answer of the lease route to a request that carried core.clock carries `time`, the server's
+        // signed time (st.timeOff: the server's time that far from now(); st.time: another value, a test's; st.noTime)
+        const timed = st.noTime ? {} : st.time !== undefined ? { time: st.time } : (() => { const tm = body.core && body.core.clock ? signTime(body.core.clock, ih, now() + (st.timeOff || 0)) : null; return tm ? { time: tm } : {}; })();
+        if (timed.time !== undefined) st.timesGiven = (st.timesGiven || 0) + 1;
+        if (st.stop) return json(403, { error: 'invalid_key', reason: st.stop, signed: signRefusal(keyId, st.stop, ih, body.challenge, now()), ...timed });
         // R9: core.piece is required while a piece is served; a proof under a piece without this target's digest is refused
         if (st.servingPieces && !Number.isInteger(body.core && body.core.piece)) return json(400, { error: 'invalid_body' });
         st.askedPieces.push(body.core ? body.core.piece : undefined);
@@ -314,14 +405,17 @@ export async function fakeServer({ cdnDir, site = 'https://app.example', apiKey 
         if (planned === 'refuse') return json(403, { error: 'lease_attestation_required' });
         if (planned === 'busy') return json(503, { error: 'lease_unavailable' }, { 'retry-after': '30' });
         if (st.refuseProofUnder.has(body.core && body.core.piece)) return json(403, { error: 'lease_integrity_failed', why: 'core' });
-        if (body.build !== build || body.key_id !== manifest.encryption.key_id) return json(404, { error: 'build_unknown' });
+        // (4.1.0: any build of `all`; st.unleased: builds the server no longer leases)
+        const lb = all.get(body.build);
+        if (!lb || body.key_id !== lb.manifest.encryption.key_id || (st.unleased && st.unleased.includes(body.build))) return json(404, { error: 'build_unknown' });
+        st.leasedBuilds = [...(st.leasedBuilds || []), body.build];
         // the certificate (18.4.3): this install's, not expired; a Turnstile pass makes it `att turnstile` for 24 hours at
         // most, never past the certificate it came from, and later leases ride on it with no token (18.4.9)
         const cert = parseCert(body.install_cert);
         if (!cert || cert.install !== ih) return json(401, { error: 'install_cert_invalid', why: 'key' });
         if (Number(cert.exp) <= now()) return json(401, { error: 'install_cert_invalid', why: 'expired' });
         let answerCert = body.install_cert;
-        // (Turnstile gates web leases only, as qlab-api: a desktop app has no page to run it in)
+        // (Turnstile gates web leases only, as the API does: a desktop app has no page to run it in)
         let unverified = null;
         const gated = cert.att !== 'turnstile' && (!body.platform || body.platform === 'web');
         if ((turnstile === 'required' || turnstile === 'outage') && gated) {
@@ -341,29 +435,52 @@ export async function fakeServer({ cdnDir, site = 'https://app.example', apiKey 
         }
         st.leaseCerts.push(cert.att);
         const t = now(), ihb = new Uint8Array(Buffer.from(ih, 'hex'));
-        // a web lease: 24 hours, never past the certificate (cap_to_cert, 18.4.7, until 11-19). With leaseDays (qlab-api
-        // lease_days, 11-19): that many days, and only refresh_after held to the certificate
+        // a web lease: 24 hours, never past the certificate (cap_to_cert, 18.4.7). With leaseDays (the API's
+        // lease_days): that many days, and only refresh_after held to the certificate
         const certExp = Number(parseCert(answerCert).exp);
         const leaseExp = leaseDays ? t + leaseDays * 86400 - 1 : Math.min(t + 86400 - 1, certExp);
         // a web lease (flags bit 1, the site), or a desktop one: no web flag and no site (18.4.6)
         const webLease = !body.platform || body.platform === 'web';
-        const f = { flags: webLease ? 2 : 0, lease_id: stream('lease' + st.leases, 16), iat: t - 1, exp: leaseExp, refresh_after: Math.min(t + 43200, certExp), key_id: Buffer.from(manifest.encryption.key_id, 'hex'),
-          build, install_hash: ihb, mark: await mark(await kMark(), keyId, ihb), model: manifest.model_id, version: manifest.version, release: body.core.release,
-          // a web lease names the site the request named in x-qlab-site (qlab-api web-lease-v2); st.leaseSite overrides it
+        const f = { flags: webLease ? 2 : 0, lease_id: stream('lease' + st.leases, 16), iat: t - 1, exp: leaseExp, refresh_after: Math.min(t + 43200, certExp), key_id: Buffer.from(lb.manifest.encryption.key_id, 'hex'),
+          build: lb.build, install_hash: ihb, mark: await mark(await kMark(), keyId, ihb), model: lb.manifest.model_id, version: lb.manifest.version, release: body.core.release,
+          // a web lease names the site the request named in x-qlab-site (web leases, version 2); st.leaseSite overrides it
           ...((st.leaseVersion || leaseVersion) === 2 ? { site: !webLease ? '' : st.leaseSite !== null ? st.leaseSite : (h['x-qlab-site'] || '') } : {}) };
-        let lease = await makeLease(f, { bk, kcore, installSpki: unb64u(body.install_key), eph: await newEph() });
+        // st.expiredLease (ATTEST_40.md 40.1 item 2): a lease already past its exp when it is issued, as the Core reads it on
+        // arrival (QLC_E_NEEDS_CONNECTION with QLC_D_LEASE_EXPIRED: the check expired_on_arrival)
+        if (st.expiredLease) Object.assign(f, { iat: t - 7200, exp: t - 60, refresh_after: t - 120 });
+        let lease = await makeLease(f, { bk: lb.bk, kcore, installSpki: unb64u(body.install_key), eph: await newEph() });
         if (st.corruptLease) { st.corruptLease = false; lease = lease.slice(); lease[lease.length - 1] ^= 1; }
         st.leases++;
         const piece = st.pieces.length ? st.pieces.shift() : null;
         return json(200, { v: 1, lease: b64u(lease), iat: f.iat, exp: f.exp, refresh_after: f.refresh_after,
           // st.leaseBase: a lease answer that names another model folder than the config's (a server that moved it)
-          base: st.leaseBase || `${cdnBase}/Quran-Lab/v4-test/${build}/sdk/${manifest.model_id}/`, install_cert: answerCert, ...(piece ? { piece } : {}),
-          ...(unverified ? { turnstile: 'unverified', turnstile_why: unverified } : {}) }, { 'cache-control': 'no-store' });
+          base: st.leaseBase || `${cdnBase}/Quran-Lab/v4-test/${lb.build}/sdk/${lb.manifest.model_id}/`, install_cert: answerCert, ...(piece ? { piece } : {}),
+          ...(unverified ? { turnstile: 'unverified', turnstile_why: unverified } : {}), ...timed }, { 'cache-control': 'no-store' });
       }
       default: return json(404, { error: 'not_found' });
     }
   };
   return { fetch, state: st, build, manifest, trustedKey: hex(pub), apiKey, keyId, site, plain,
+    /** 4.1.0: every build served ({ build, manifest, dir }), and the one the config names from now on */
+    builds: [...all.values()].map((b) => ({ build: b.build, manifest: b.manifest, dir: b.dir })),
+    serve(id) { if (!all.has(id)) throw new Error(`not a build of this server: ${id}`); st.serving = id; },
     /** a Turnstile stand-in: the token names the action and the cdata it was made for */
     turnstile: async ({ action, cdata }) => `ts:${action}:${cdata}` };
+}
+
+/**
+ * 4.1.0: a device as a 4.0.x SDK left it, made from one a 4.1.0 Controller stored in (MemoryFiles, MemoryKV): every
+ * file by its decoded path alone (no build in front), kept blocks under part:<path>, and none of 4.1.0's own records.
+ */
+export function as40x(files, kv) {
+  for (const [k, v] of [...files.files]) {
+    const i = k.indexOf('\n'), p = k.slice(i + 1);
+    if (!/^[0-9a-f]{40}\//.test(p)) continue;
+    files.files.delete(k);
+    files.files.set(`${k.slice(0, i)}\n${p.slice(41)}`, v);
+  }
+  for (const k of [...kv.m.keys()]) {
+    if (['files.layout', 'files.legacy', 'files.current', 'update.bad'].includes(k)) kv.m.delete(k);
+    else if (/^part:[0-9a-f]{40}\//.test(k)) { const v = kv.m.get(k); kv.m.delete(k); kv.m.set(`part:${k.slice(46).split('#')[0]}`, v); }
+  }
 }

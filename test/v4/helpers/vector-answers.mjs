@@ -26,7 +26,7 @@ function routeAnswer(route, a, invalid) {
     return { body: new Uint8Array(1000), headers: a.status === 206 ? { 'content-range': `bytes 0-999/${total}` } : {} };
   }
   if (invalid) return { body: '{"not":"the answer"}', headers: {} };
-  if (route === 'token' || route === 'attest') return { body: JSON.stringify({ token: 'tok', expires_in: 86400 }), headers: {} };
+  if (route === 'token' || route === 'attest') return { body: JSON.stringify({ token: 'qlt_tok', expires_in: 86400 }), headers: {} };
   if (route === 'challenge') return { body: JSON.stringify({ challenge: 'c1.0.a.b' }), headers: {} };
   // the lease route: what the Core says of it rides along for the stand-in Core (core: accepted | refused)
   if (route === 'model-key') return { body: JSON.stringify({ v: 1, lease: 'AA', base: 'https://cdn.quranlab.ai/models/x/', core: a.core || null }), headers: {} };

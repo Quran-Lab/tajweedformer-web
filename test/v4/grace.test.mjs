@@ -6,7 +6,7 @@
 // loads (lease-store.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer, vector } from './helpers/fake-api.mjs';
+import { fakeServer, vector, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller, answerOutcome, attemptOutcome, SdkError } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -37,10 +37,10 @@ test('the frame\'s errors classify as the answers do: refused only for the API\'
   assert.equal(attemptOutcome(Object.assign(new SdkError('invalid_key', ''), { attempt: 'stop' })), 'stop');
 });
 
-function page(srv, { kv, files, clock, attemptWaitMs } = {}) {
-  return new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
+function page(srv, { kv, files, clock, attemptWaitMs, keep = [] } = {}) {
+  return patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
     trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, ...(attemptWaitMs ? { attemptWaitMs } : {}),
-    clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() } });
+    clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() + clock.off } }), { keep });
 }
 async function load(srv, o) { const c = page(srv, o); await c.init(); return c; }
 // a site whose lease was taken at off 0, its files on the device; then the clock moves on
@@ -79,7 +79,7 @@ test('past exp with the lease route answering 503: the open makes one attempt, t
 });
 
 test('past exp with every route answering 503 (the token route ends the attempt): the grace report names the status', { skip }, async () => {
-  // Stage B (production, 11-18): a 503 on the token route was reported as error_code http with no http_status
+  // a 503 on the token route was once reported as error_code http with no http_status
   const s = await leased();
   s.clock.off = 26 * H;
   s.srv.state.status5xx = 503;
@@ -94,7 +94,7 @@ test('past exp with every route answering 503 (the token route ends the attempt)
 });
 
 test('no lease held (a clock set back between page loads) and no answer: needs_connection, never the raw fetch failure', { skip }, async () => {
-  // Stage B (production, 11-18, the Node path): the stored config is used, the lease store hands back no Core state for a
+  // (the Node path) the stored config is used, the lease store hands back no Core state for a
   // clock more than an hour behind, and the first attempt's TypeError reached the app as invalid_argument
   const s = await leased();
   s.clock.off = -48 * H;
@@ -186,7 +186,7 @@ test('past exp with no config at the page\'s start and the API silent at the ope
   s.srv.state.offline = true; // the page's start gets no answer: no config in this page
   let silent = false;
   const srv = { ...s.srv, fetch: (url, init) => (silent ? new Promise(() => {}) : s.srv.fetch(url, init)) };
-  const b = await load(srv, { ...s, attemptWaitMs: 300 });
+  const b = await load(srv, { ...s, attemptWaitMs: 300, keep: ['head', 'close'] });
   assert.equal(b.ql.config, null);
   silent = true; // every request now gets no byte at all (10 s per host before 4.0.1's next host)
   const t0 = Date.now();

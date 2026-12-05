@@ -7,10 +7,10 @@
 // against 9). Through the real Core, against the fake API and CDN (test keys).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller, SdkError, EARLY_MAX_MS } from '../../sdk4/frame/controller.js';
-import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
+import { MemoryFiles, MemoryKV, inBuild } from '../../sdk4/frame/stores.js';
 import { QLC } from '../../sdk4/frame/core.js';
 
 const engine = await loadEngine();
@@ -27,8 +27,8 @@ class NotingFiles extends MemoryFiles {
 }
 
 async function page(srv, { files = new MemoryFiles(), kv = new MemoryKV(), turnstile = srv.turnstile, fetch = srv.fetch, clock, prepare } = {}) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch, files, kv, engine,
-    trustedKeys: [srv.trustedKey], turnstile, autoSend: false, ...(prepare ? { turnstilePrepare: prepare } : {}), ...(clock ? { clock } : {}) });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch, files, kv, engine,
+    trustedKeys: [srv.trustedKey], turnstile, autoSend: false, ...(prepare ? { turnstilePrepare: prepare } : {}), ...(clock ? { clock } : {}) }));
   await c.init();
   return c;
 }
@@ -189,7 +189,8 @@ test('4.0.2: no answer from the lease route while a file is in flight: the files
   const files = new MemoryFiles();
   const BLOCK = 4 * 1024 * 1024;
   const LARGEST = 'c16_l64/layers.zfw.qle';
-  const blocksOf = async () => (await files.list()).filter((f) => f.path.startsWith(`${LARGEST}.part.`)).length;
+  // (4.1.0: the blocks of the build's file, <build>/<path>.part.<n>)
+  const blocksOf = async () => (await files.list()).filter((f) => f.path.startsWith(inBuild(srv.build, `${LARGEST}.part.`))).length;
   let first = true;
   // the first answer of the largest file gives 5 blocks and a bit, then nothing more until the request is aborted
   const slow = async (url, init) => {
@@ -218,7 +219,7 @@ test('4.0.2: no answer from the lease route while a file is in flight: the files
   };
   const c = await page(srv, { files, fetch });
   await assert.rejects(c.openModel(), (e) => e instanceof SdkError && e.code === 'needs_connection');
-  const stored = (await whole(files)).filter((f) => f.form === QLC.FORM_CDN).map((f) => f.path);
+  const stored = (await whole(files)).filter((f) => f.form === QLC.FORM_CDN).map((f) => f.path.slice(srv.build.length + 1));
   assert.ok(stored.length >= 2 && !stored.includes(LARGEST), `files stored before the answer failed: ${stored}`);
   assert.equal(await blocksOf(), 5, 'the file in flight keeps its whole blocks');
   assert.equal(await c.needsOf({ code: 'needs_connection' }, 'open'), 'model', 'a file not on the device yet: needs the model');
@@ -301,7 +302,7 @@ test('a lease answer that names the same folder on a backup model host: the earl
 });
 
 
-// 4.0.1 (E7): the files two at a time on the chosen models host, the largest first, so the small files come while the
+// 4.0.1: the files two at a time on the chosen models host, the largest first, so the small files come while the
 // weights do; each file one request as before
 test('the files come two at a time on the chosen models host, the largest first, each asked once', { skip }, async () => {
   const srv = await fakeServer({ cdnDir: dir });
@@ -331,9 +332,13 @@ test('an early fetch dropped with two files in flight drops the blocks kept for 
   const files = new MemoryFiles();
   const c = await page(srv, { files });
   const two = srv.manifest.files.slice(0, 2).map((f) => ({ ...f }));
+  // what a 4.0.x download kept (part:<path>) and what 4.1.0 keeps (the build's file's own record and blocks)
   for (const f of two) {
     await files.put(QLC.FORM_CDN, `${f.path}.part.0`, new Uint8Array(8));
     c.state.set(`part:${f.path}`, { size: f.size, block: 8, n: 1, validator: null });
+    const k = c._keepOf(f, srv.build);
+    await files.put(QLC.FORM_CDN, c._blockName(k, 0), new Uint8Array(8));
+    c.state.set(`part:${k.key}`, { size: f.size, block: 8, n: 1, validator: null });
   }
   const pre = { base: 'https://cdn.test/models/x/', build: srv.build, entries: [], inflight: new Set(two), bytes: 0, manStored: false,
     cancel: { on: false, hooks: new Set() }, done: Promise.resolve() };
@@ -341,6 +346,8 @@ test('an early fetch dropped with two files in flight drops the blocks kept for 
   for (const f of two) {
     assert.equal(c.state.get(`part:${f.path}`), null, f.path);
     assert.equal(await files.has(QLC.FORM_CDN, `${f.path}.part.0`), false, f.path);
+    assert.equal(c.state.get(`part:${c._keepOf(f, srv.build).key}`), null, f.path);
+    assert.equal(await files.has(QLC.FORM_CDN, c._blockName(c._keepOf(f, srv.build), 0)), false, f.path);
   }
   assert.equal(pre.inflight.size, 0);
   await c.close();

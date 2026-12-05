@@ -72,8 +72,9 @@ export class TajweedSession extends Session3 {
   /**
    * Where the learner recited in this take, and optionally how the app judged it:
    *   session.reportRecited(2, 255, 257, { outcome: { correct: false, mistakes: 2, rules: ['madd'] }, perAyah: { 255: { correct: true } } })
-   * The SDK measures the recited ayahs itself; this report is used only where it could not tell, and a take is never
-   * counted twice. One report per take (a second replaces the first), accepted until the next take starts.
+   * Reported during the take, or within 30 s after it ends and before the next take starts, the app's range is the
+   * take's and the SDK runs no search of its own (4.1.0: one search a take); without one the SDK measures the take.
+   * A take is never counted twice. One report per take (a second replaces the first).
    */
   reportRecited(surah, ayahFrom, ayahTo, options) {
     let r;
@@ -101,19 +102,34 @@ export class TajweedModel {
     const names = i.tokens || Array.from({ length: 38 }, (_, k) => `#${k}`);
     this.tokens = makeTokens(names);
     this.calibration = makeCalibration(i.calibration);
-    // the expected units of each ayah (SPEC 13.7), read by the Core from the build's reference data, downloaded with
-    // the model; null for a build without it
+    // the reference data (SPEC 13.7; contract section 43): units() as before, read by the Core from the build's own
+    // table (downloaded with the model); words(), crossAyah() and names() from the public reference pack, which
+    // fetch() downloads once per install and removeModels() keeps. Non-null when the config names a pack for this
+    // model's tokens, a stored pack has them, or the build ships its own table
+    const checked = (surah, ayah) => {
+      if (!Number.isInteger(surah) || surah < 1 || surah > 114) throw invalid(`surah ${surah} is not 1 to 114`);
+      if (!Number.isInteger(ayah) || ayah < 1) throw invalid(`ayah ${ayah} is not a positive whole number`);
+    };
+    let downloaded = i.referenceDownloaded !== undefined ? !!i.referenceDownloaded : true;
+    const call = async (op, a) => { try { return await x.rpc.call(op, a); } catch (e) { throw errorFrom(e, 'reference_missing'); } };
     this.reference = i.reference ? Object.freeze({
-      get isDownloaded() { return true; },
-      async fetch() {},
+      get isDownloaded() { return downloaded; },
+      async fetch() {
+        await call('referenceFetch', {});
+        try { const st = await x.rpc.call('referenceState', {}); downloaded = !!st.downloaded; } catch (_) { /* as it was */ }
+      },
       async units(surah, ayah) {
-        if (!Number.isInteger(surah) || surah < 1 || surah > 114) throw invalid(`surah ${surah} is not 1 to 114`);
-        if (!Number.isInteger(ayah) || ayah < 1) throw invalid(`ayah ${ayah} is not a positive whole number`);
-        let r;
-        try { r = await x.rpc.call('reference', { surah, ayah }); } catch (e) { throw errorFrom(e, 'reference_missing'); }
+        checked(surah, ayah);
+        const r = await call('reference', { surah, ayah });
         if (!r) throw invalid(`surah ${surah} has no ayah ${ayah}`);
         return { units: r.units, words: r.words, wordCount: r.wordCount };
       },
+      /** The ayah's phonetic words (TajweedReferenceWord[]): units, flags, madd entries, forms, stoppableAfter. */
+      async words(surah, ayah) { checked(surah, ayah); return call('referenceWords', { surah, ayah }); },
+      /** The forms read in wasl across the ayah's boundaries (TajweedReferenceCrossAyah): { previous, next }. */
+      async crossAyah(surah, ayah) { checked(surah, ayah); return call('referenceCrossAyah', { surah, ayah }); },
+      /** The wajh names the pack uses, in id order. */
+      async names() { return call('referenceNames', {}); },
     }) : null;
     this.sampleClips = Object.freeze(i.clips.map((c) => Object.freeze({ name: c.name, kind: c.kind, durationMs: c.durationMs })));
     this.loadMs = i.loadMs;

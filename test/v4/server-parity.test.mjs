@@ -1,10 +1,9 @@
-// The requests of the web SDK 4.0 against what the server branch accepts (qlab-api sdk4-server f7c5d2a,
-// test/web4.test.js and test/protectedHelpers.js; contract 0a4dcba web_lease.json): the 4.0 config (the build and its
+// The requests of the web SDK 4.0 against what the server accepts: the 4.0 config (the build and its
 // key id, no base), the attest and lease bodies field for field, x-qlab-site from the frame on every request, and
 // Turnstile's cdata.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer, vector } from './helpers/fake-api.mjs';
+import { fakeServer, vector, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller, turnstileCdata } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -28,8 +27,8 @@ test('web_lease.json: the Turnstile cdata, byte for byte; the frame\'s hostname 
 });
 
 const mk = async (srv) => {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files: new MemoryFiles(), kv: new MemoryKV(), engine,
-    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files: new MemoryFiles(), kv: new MemoryKV(), engine,
+    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false }));
   await c.init();
   return c;
 };
@@ -46,11 +45,15 @@ test('attest and lease bodies are the server\'s, field for field; every request 
   const lease = reqs.find((r) => r.path === 'POST /v1/model-key').body;
   assert.deepEqual(Object.keys(lease).filter((k) => k !== 'turnstile').sort(),
     ['build', 'challenge', 'core', 'install_cert', 'install_key', 'install_sig', 'install_sign_key', 'key_id', 'model', 'platform', 'v', 'version'].sort());
-  assert.deepEqual(Object.keys(lease.core).sort(), ['piece', 'proof', 'release', 'signals', 'target'], 'core.piece as qlc_lease_ask writes it (R9)');
+  // (core.clock: the Core's clock record of spec fix 17, 18.4.7.4, which the 4.1.0-c4 Core adds; the server's schema has it)
+  assert.deepEqual(Object.keys(lease.core).sort(), ['clock', 'piece', 'proof', 'release', 'signals', 'target'], 'core.piece as qlc_lease_ask writes it (R9), core.clock (spec fix 17)');
+  assert.match(lease.core.clock, /^[A-Za-z0-9_-]{48}$/, 'the clock record, 36 bytes base64url');
   assert.match(lease.core.target, /^wasm32-simd/);
   assert.equal(lease.key_id, srv.manifest.encryption.key_id, 'the key id from the config, before any file');
   assert.equal(lease.platform, 'web');
-  for (const r of reqs) if (!r.path.includes('/models/')) assert.equal(r.headers['x-qlab-site'], srv.site, r.path);
+  // (4.0.5, plan A2: the connection opened at the start, GET /v1/health, carries nothing of the install)
+  for (const r of reqs) if (!r.path.includes('/models/') && r.path !== 'GET /v1/health') assert.equal(r.headers['x-qlab-site'], srv.site, r.path);
+  for (const r of reqs.filter((x) => x.path === 'GET /v1/health')) assert.ok(!r.headers['x-qlab-site'] && !r.headers.authorization && !r.headers['x-qlab-key'], 'nothing of the install');
   assert.equal(reqs.filter((r) => r.path.startsWith('GET /models/')).length > 0, true);
   await c.close();
 });

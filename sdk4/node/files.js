@@ -105,6 +105,43 @@ export class DirFiles {
 const enc = (v) => JSON.stringify(v, (_, x) => (x instanceof Uint8Array ? { $b64: Buffer.from(x).toString('base64') } : x));
 const dec = (t) => JSON.parse(t, (_, x) => (x && typeof x === 'object' && typeof x.$b64 === 'string' && Object.keys(x).length === 1 ? new Uint8Array(Buffer.from(x.$b64, 'base64')) : x));
 
+/**
+ * The public reference pack of the Node path: the plain table at
+ * `<storage>/reference/<riwaya>/<sha256>/expected_tj3.zfx`, beside the model folders and not in them, so
+ * removeModels() (which clears files/) and every eviction leave it. Written to a temporary file in the same folder,
+ * then renamed; every other pack folder of the riwaya goes after.
+ */
+export class DirPacks {
+  constructor(dir) { this.root = path.join(dir, 'reference'); }
+  _file(riwaya, sha) { return path.join(this.root, riwaya, sha, 'expected_tj3.zfx'); }
+  // null when there is no such pack; any other failure (EBUSY, EMFILE, EACCES) throws: the caller's error of that call,
+  // never a damaged copy
+  async get(riwaya, sha) {
+    try { return new Uint8Array(fs.readFileSync(this._file(riwaya, sha))); } catch (e) { if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) return null; throw e; }
+  }
+  // 43.4.2 step 5: a temporary file in the same folder, its bytes on the disk (fsync), then the
+  // rename, and the folder synced where the system allows it
+  async put(riwaya, sha, bytes, keep = []) {
+    const f = this._file(riwaya, sha);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    const tmp = `${f}.${process.pid}.tmp`;
+    const fd = fs.openSync(tmp, 'w', 0o600);
+    try {
+      let done = 0;
+      while (done < bytes.length) done += fs.writeSync(fd, bytes, done, bytes.length - done, done);
+      fs.fsyncSync(fd);
+    } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, f);
+    try { const d = fs.openSync(path.dirname(f), 'r'); try { fs.fsyncSync(d); } finally { fs.closeSync(d); } } catch (_) { /* no folder sync here (Windows) */ }
+    for (const d of fs.readdirSync(path.join(this.root, riwaya))) {
+      //
+      if (d !== sha && !keep.includes(d)) { try { fs.rmSync(path.join(this.root, riwaya, d), { recursive: true, force: true }); } catch (_) { /* the next fetch */ } }
+    }
+  }
+  // a damaged copy dropped: its folder goes
+  async remove(riwaya, sha) { try { fs.rmSync(path.join(this.root, riwaya, sha), { recursive: true, force: true }); } catch (_) { /* gone */ } }
+}
+
 export class FileKV {
   constructor(dir) { this.file = path.join(dir, 'state.json'); fs.mkdirSync(dir, { recursive: true }); this.m = null; }
   async load() {

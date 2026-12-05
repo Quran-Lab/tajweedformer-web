@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { fakeServer, edSignBytes, signerPub } from './helpers/fake-api.mjs';
+import { fakeServer, edSignBytes, signerPub, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -34,9 +34,9 @@ function withoutEd25519() {
 }
 
 async function session(srv, { off = 0, timers = null } = {}) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch,
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch,
     files: new MemoryFiles(), kv: new MemoryKV(), engine, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false,
-    clock: () => Date.now() + off, coreClock: { wall: () => Date.now() + off, boot: () => performance.now() }, ...(timers ? { timers } : {}) });
+    clock: () => Date.now() + off, coreClock: { wall: () => Date.now() + off, boot: () => performance.now() }, ...(timers ? { timers } : {}) }));
   await c.init();
   return c;
 }

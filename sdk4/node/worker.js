@@ -5,7 +5,7 @@
 import { parentPort } from 'node:worker_threads';
 import { Controller } from '../frame/controller.js';
 import { serve } from '../frame/serve.js';
-import { DirFiles, FileKV } from './files.js';
+import { DirFiles, FileKV, DirPacks } from './files.js';
 import { NodeLeaseStore } from './store.js';
 import { loadNodeEngine, BUILTIN_ENGINE } from './engine.js';
 import { Endpoints } from '../shared/endpoints.js';
@@ -36,7 +36,7 @@ parentPort.once('message', (d) => {
   const ctl = new Controller({
     key: o.key, desktop: { platform: o.platform, appId: o.appId }, apiUrl: t.apiUrl || undefined, modelsUrl: t.modelsUrl || undefined,
     trustedKeys: pins, appVersion: o.appVersion, appBuild: o.appBuild, endpoints,
-    files: new DirFiles(o.dir), kv: new FileKV(o.dir),
+    files: new DirFiles(o.dir), kv: new FileKV(o.dir), packs: new DirPacks(o.dir),
     // SPEC 16.7 (4.0.2): a resumed model file carries If-Range here (no CORS in Node); the frame cannot send it
     ifRange: true,
     leaseStore: new NodeLeaseStore(o.dir, { key: o.key, appId: o.appId, ...(t.machineId ? { read: () => ({ id: t.machineId, byCommand: false }) } : {}) }),

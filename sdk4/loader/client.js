@@ -25,7 +25,7 @@ export const FRAME_FALLBACK = typeof __QL_FRAME_FALLBACK__ !== 'undefined' ? __Q
  * loader carries this list itself: it is never taken from a config (28.2). */
 export const FRAME_BASES = Object.freeze(typeof __QL_FRAME_BASE__ !== 'undefined' ? [FRAME_BASE, FRAME_FALLBACK] : ROLES.web_frame.map((h) => `https://${h}`));
 export const API_URL = typeof __QL_API__ !== 'undefined' ? __QL_API__ : 'https://api.quranlab.ai';
-export const SDK_VERSION = '4.0.3';
+export const SDK_VERSION = '4.1.0';
 export const API = 4;
 const MADE = Symbol('TajweedClient.create');
 const MAX_CHECKS = 100_000;
@@ -78,9 +78,9 @@ export class TajweedClient {
    * @param {{key: string, appVersion?: string, appBuild?: string, storage?: string, threads?: 'auto'|'off'}} options
    *   appVersion and appBuild (27.1, from 4.0.1): the app's version and build, strings; the frame's config requests
    *   carry them, cleaned.
-   *   There is no analytics option in 4.0 (owner, 11-16): the anonymous daily counts and durations are always kept;
-   *   only Quran Lab's signed config (flags.analytics) turns them off. There is no audience option either (owner,
-   *   11-19): every app shows the same sharing sheet. An `analytics` or `audience` key, whatever its value, is
+   *   There is no analytics option in 4.0: the anonymous daily counts and durations are always kept;
+   *   only Quran Lab's signed config (flags.analytics) turns them off. There is no audience option either:
+   *   every app shows the same sharing sheet. An `analytics` or `audience` key, whatever its value, is
    *   invalid_argument, whose message names the option and points to docs/migrating-to-4.md (ANALYTICS_40 22.2,
    *   ONE_SHEET_40 26.1).
    */
@@ -237,6 +237,8 @@ export class TajweedClient {
       droppedChunks: this._droppedChunks,
       connection: connection(),
       lease: w ? w.lease : null,
+      // DIAGNOSIS_40 25 and 25.4 (4.0.5): the protected model's state and the last lease attempt that brought no lease
+      ...(w && w.protected ? { protected: w.protected } : {}),
       // 28.7: the host each role asks first, the frame's host the page took, and the last failover of the frame
       ...(w && w.endpoints ? { endpoints: { api: w.endpoints.api, models: w.endpoints.models, webFrame: new URL(this._x.link.base).host,
         lastFailover: w.endpoints.lastFailover || null } } : {}),

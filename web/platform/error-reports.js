@@ -8,6 +8,7 @@
 // message is read here only to tell its class (a CompileError from a memory failure); it never leaves this file.
 import { utcDay } from './telemetry.js';
 import { ed25519Known } from './ed25519.js';
+import { chainOf } from '../../sdk4/shared/checks.js';
 
 export const STAGES = Object.freeze(['config', 'register', 'attest', 'lease', 'manifest', 'download', 'verify', 'storage', 'runtime',
   'model_open', 'accelerator', 'audio', 'session', 'sharing', 'events']);
@@ -22,18 +23,21 @@ const ERROR_NAME = /^[A-Za-z][A-Za-z0-9_.:$-]{0,47}$/;
 const ERROR_CODE = /^[A-Za-z0-9_.:-]{1,32}$/;
 const CODE = /^[A-Za-z0-9_.:-]{1,64}$/;
 const HEX40 = /^[0-9a-f]{40}$/;
+// the hosted frame's app id (/4/app/<id>/), on each report the frame makes: a cached older frame told from a newer one
+const FRAME_APP = /^[0-9a-f]{12}$/;
 const DAY_MS = 86_400_000;
 const days = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / DAY_MS);
 
 /** 24.5: the signature string of a report. */
 export const signatureOf = (stage, reason, code, status) => `error\n${stage}\n${reason}\n${code}\n${status || 0}`;
 
-/** Whether a failure makes a report at all (24.1): never the app's own misuse, never a silent plain network failure. */
-export const reportable = (stage, reason, code) => !NOT_REPORTED.includes(code) && !(code === 'none' && reason === 'network');
+/** Whether a failure makes a report at all (24.1): never the app's own misuse, never a silent plain network failure
+ * (no HTTP answer at all: network, and from 28.12 connect_timeout). */
+export const reportable = (stage, reason, code) => !NOT_REPORTED.includes(code) && !(code === 'none' && (reason === 'network' || reason === 'connect_timeout'));
 
-/** 24.8: the telemetry name of a download failure's reason. */
+/** 24.8: the telemetry name of a download failure's reason (connect_timeout, 28.12: the same as network). */
 export function telemetryReason(reason) {
-  return { network: 'network', timeout: 'network', http: 'http', rate_limited: 'http', refused: 'http', redirect: 'http',
+  return { network: 'network', connect_timeout: 'network', timeout: 'network', http: 'http', rate_limited: 'http', refused: 'http', redirect: 'http',
     invalid_answer: 'http', hash: 'hash_mismatch', signature: 'signature', storage: 'storage', quota: 'storage' }[reason] || 'other';
 }
 
@@ -277,7 +281,8 @@ export function classify(e) {
     if (ec) out.error_code = ec;
   } else if (name === 'PlatformError') {
     const st = x.status;
-    const byCode = { signature_invalid: 'signature', config_expired: 'expired', offline: 'network', model_unavailable: 'unavailable' }[x.code];
+    // (40.5, 4.0.5: invalid_answer, a 2xx not taken on any host, its check the error_code)
+    const byCode = { signature_invalid: 'signature', config_expired: 'expired', offline: 'network', model_unavailable: 'unavailable', invalid_answer: 'invalid_answer' }[x.code];
     if (x.code === 'runtime_unsupported') set('runtime', 'webcrypto');
     else if (integrityAnswer(st, x.code)) set(x.stage || 'config', 'integrity_failed');
     else set(x.stage || 'config', byCode || (st === 429 ? 'rate_limited' : tokenAnswer(st, x.code, x.reason) ? 'http' : (st === 401 || st === 403) ? 'refused' : st >= 400 ? 'http' : 'refused'));
@@ -285,6 +290,7 @@ export function classify(e) {
     if (out.reason === 'refused') out.error_code = x.reason || x.code;
     // 24.3 (69326fb): the failed check, from the answer's why and check
     if (out.reason === 'integrity_failed') out.error_code = integrityCode(x.serverWhy, x.serverCheck) || x.code;
+    if (out.reason === 'invalid_answer' && typeof x.check === 'string') out.error_code = x.check;
   } else if (name === 'SdkError') {
     // the 4.0 frame's error: the stage and reason it was made with, else its code's usual cause
     const inner = x.cause && typeof x.cause === 'object' && x.cause.name !== 'SdkError' ? classify(x.cause) : null;
@@ -314,6 +320,9 @@ export function classify(e) {
   if (out.host_role && typeof fb === 'boolean') out.fallback = fb;
   if (!INTERNAL.has(name) && ERROR_NAME.test(name)) out.error_name = name;
   if (out.error_code !== undefined && !ERROR_CODE.test(String(out.error_code))) delete out.error_code;
+  // 40.6 (4.0.5): the operation's chain, the cause's or the error's own
+  const ch = chainOf((x && x.chain) || t.chain || (e && e.chain));
+  if (ch) out.chain = ch;
   return out;
 }
 
@@ -342,7 +351,7 @@ export function publicCause(c, code, needs = null) {
 // ---- 24.5 and 24.6: the queue ----
 
 const KEY = 'errors.v1';
-const FIELDS = ['error_name', 'error_code', 'retries', 'build', 'host_role', 'fallback'];
+const FIELDS = ['error_name', 'error_code', 'retries', 'build', 'host_role', 'fallback', 'chain'];
 /** 28.7: the roles a report may name, and the stages whose cause is a request to one of Quran Lab's hosts (and
  * runtime wasm_fetch, an engine file); any other report leaves host_role and fallback out. */
 export const HOST_ROLES = Object.freeze(['api', 'models', 'web_frame']);
@@ -363,6 +372,9 @@ export class ErrorReports {
   constructor({ state, clock = Date.now, enabled = () => true, top, onNew = null }) {
     this.state = state; this.clock = clock; this.enabled = enabled; this.top = top; this.onNew = onNew;
     this._flushing = null;
+    // the hosted frame's app id (set by the frame's controller): kept with each report when it occurs, so a report
+    // queued by an older frame and sent by a newer one still names the frame that saw it
+    this.frame = null;
   }
 
   _load() {
@@ -401,6 +413,7 @@ export class ErrorReports {
       for (const k of FIELDS) if (o[k] !== undefined && o[k] !== null) fields[k] = o[k];
       if (typeof o.revision === 'string') fields.revision = o.revision;
       if (o.web) fields.web = o.web;
+      if (typeof this.frame === 'string' && FRAME_APP.test(this.frame)) fields.frame = this.frame;
       if (today[sig] === 'q') {
         const r = s.queue.find((q) => q.day === day && q.sig === sig);
         if (r) {
@@ -440,11 +453,16 @@ export class ErrorReports {
       error.host_role = f.host_role;
       if (typeof f.fallback === 'boolean') error.fallback = f.fallback;
     }
+    // 40.6 (4.0.5): the cause chain, an occurrence's field (each later one of the day replaces it), 1 to 8 hops held to
+    // 40.6 again (a hop never names a host)
+    const ch = chainOf(f.chain);
+    if (ch) error.chain = ch;
     if (f.web && typeof f.web === 'object') {
       const web = { ...f.web };
       if (!web.storage_free && estimate.bucket) web.storage_free = estimate.bucket;
       error.web = web;
     }
+    if (typeof f.frame === 'string' && FRAME_APP.test(f.frame)) error.frame = f.frame;
     return { day: r.day, ...this.top(), ...(typeof f.revision === 'string' ? { revision: f.revision } : {}), kind: 'error', code: r.code, error };
   }
 
@@ -468,7 +486,16 @@ export class ErrorReports {
     let sent = 0;
     for (const r of kept) {
       let status = null;
-      try { await send(this.body(r)); status = 202; } catch (e) { status = e && Number.isInteger(e.status) && e.status > 0 ? e.status : null; }
+      const b = this.body(r);
+      try { await send(b); status = 202; } catch (e) { status = e && Number.isInteger(e.status) && e.status > 0 ? e.status : null; }
+      // a server that does not take the frame's id or the chain yet (a closed schema answers 400): the same report once
+      // without them
+      if (status === 400 && b.error && (b.error.frame !== undefined || b.error.chain !== undefined)) {
+        const plain = { ...b, error: { ...b.error } };
+        delete plain.error.frame;
+        delete plain.error.chain;
+        try { await send(plain); status = 202; } catch (e) { status = e && Number.isInteger(e.status) && e.status > 0 ? e.status : null; }
+      }
       if (status !== 202 && status !== 400 && status !== 413) break;
       s = this._load();
       s.queue = s.queue.filter((q) => !(q.day === r.day && q.sig === r.sig));

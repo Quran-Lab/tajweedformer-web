@@ -1,6 +1,6 @@
 // model.calibration and model.sampleClips through the Node SDK (sdk4/node, TajweedClient) when the build stores them as
 // production's builds do: calibration.json.gz and a gzip self-test set (fakeServer plainGzip). 4.0.2 gave null and []
-// there (developer report fb_f5da03d55e58a8ea, 11-23); test builds store the calibration plain, so no test saw it.
+// there (fixed in 4.0.3); test builds store the calibration plain, so no test saw it.
 // Against the fake API and CDN on a local port (test keys only) and the c1 test engine; nothing reaches Quran Lab.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -77,5 +77,8 @@ test('Node: a build that stores the calibration and the self-test set gzip gives
     const heads = await s.finish();
     assert.ok(heads.get('log_probs').frames > 0, `${run}: the clip's take has frames`);
     await c.close();
+    // 4.1.0: the plain calibration and the clips are kept in the build, at their decoded paths
+    const names = fs.readdirSync(path.join(storage, 'files')).map((f) => decodeURIComponent(f));
+    for (const p of ['calibration.json', 'selftest/selftest.json']) assert.ok(names.includes(`0_${srv.build}/${p}`), `${run}: ${p} in its build (${names.join(' ')})`);
   }
 });

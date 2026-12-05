@@ -122,6 +122,11 @@ The same as a page you can run: [examples/quickstart.html](examples/quickstart.h
 `model.session()` and `session.push(float32Samples)`, or `model.listen({ from: samples })`. When your app judges a
 take, `session.reportRecited(surah, from, to, { outcome })` (see "Recited ayat").
 
+Chunks your loop does not read in time: `session.chunks` keeps at most 256 chunks waiting, and past that the oldest
+waiting chunk is dropped (`onChunk` is called for every chunk, so a callback misses none). Each chunk's `index` counts
+up by one from 0 in a take, so a gap between the indexes your loop reads is a drop, seen as it happens. In a browser,
+`client.diagnose()` also counts them (`droppedChunks`).
+
 ## Errors
 
 Every failure is a `TajweedError` with a `code` from the shared catalogue, a `message` and a `fix`. From 4.0.2 it also
@@ -214,8 +219,10 @@ ranges are three interleaved runs each.
 ## Recited ayat and your app's judgement
 
 The SDK works out which ayat a take recited by itself (in the Core) and counts them into your anonymous daily
-totals. `session.reportRecited(surah, ayahFrom, ayahTo)` is the fallback: it is used only for a take the SDK could
-not count, and a take is never counted twice. If your app judges a recitation, pass the result with the same call:
+totals. If your app already knows where the learner recited, say so with `session.reportRecited(surah, ayahFrom,
+ayahTo)`, during the take or within 30 seconds after it ends (and before the next take starts): your range is then
+the take's, and the SDK does not search for it. Without a report the SDK searches the take itself, and a take is
+never counted twice. If your app judges a recitation, pass the result with the same call:
 
 ```js
 session.reportRecited(2, 255, 257, {
@@ -234,11 +241,29 @@ none; then a judge shows what was heard and flags nothing. A take's record is ke
 the frame's IndexedDB so that a closed tab or a crash loses at most a few seconds of a take, and the take is counted
 once at the next visit.
 
+From 4.1.0 `model.reference` also gives the whole reference table, for a judge that needs more than the units:
+
+```js
+await model.reference.fetch();                        // once per install: the reference pack, about 1 MB
+const words = await model.reference.words(2, 5);      // TajweedReferenceWord[]: units, flags, madd, forms, stoppableAfter
+const sides = await model.reference.crossAyah(2, 5);  // { previous, next }: the forms read in wasl across the ayah's ends
+const names = await model.reference.names();          // the wajh names, in id order
+```
+
+Each word has its units, what the reference expects at each unit (`geminate`, `qalqalahSite`, `qalqalah`, `ghunna`,
+`tafkheem`), its madd entries (`maddClass`, `kind`, `allowed`, `accepted`, `canonical`, `maddLetter`) and every legal
+form of the word at waqf and in wasl (`start`, `end`, `mode`, `crossAyah`, `wajh`, `units`). The records come from
+quran-g2p and quran-tajweed-phonetics; the dataset gives each ruling's sources. `fetch()` downloads the pack once from
+cdn.quranlab.ai and keeps it when models are removed; before it, these three calls fail with `reference_missing`
+(`errorCause.errorCode` `pack_download`). The SDK never judges, aligns or compares a take with these records: your
+app's judge does.
+
 The SDK keeps anonymous daily totals for your statistics at sdk.quranlab.ai: sessions and takes, seconds of audio and
-of recitation, the ayat recited per surah and per juz, the hour of the day in the learner's own time, how long takes
-and sessions are (a session is one page visit), how many installs were active and came back, and how the model ran on
-the device. Nothing is kept per learner: no audio, no text, no ayah numbers, no identifier, no location beyond the
-country the request came from. The device keeps its own list of the days it was used, in the frame's storage, to
+of recitation, the ayat recited per surah and per juz, how many times each ayah was recited (counts per app and day,
+for the takes the SDK measured itself), the hour of the day in the learner's own time, how long takes and sessions
+are (a session is one page visit), how many installs were active and came back, and how the model ran on the device.
+Nothing is kept per learner: no audio, no text, no user or device identifier, no location beyond the country the
+request came from. The device keeps its own list of the days it was used, in the frame's storage, to
 work out those totals, and that list never leaves the device.
 
 These anonymous totals are always kept: SDK 4.0 has no option to turn them off, because they are daily counts and
@@ -329,14 +354,15 @@ needs an expert, weeks, and a new effort for every release.
 
 ```sh
 npm install
-python scripts/build_web4.py engine --core <quranlab-core at f006676 (Core 4.0.0-c3)> --emsdk <emsdk> --work <scratch> --test-key
+python scripts/build_web4.py engine --core <quranlab-core at c8377a2 (Core 4.1.0-c4)> --emsdk <emsdk> --work <scratch> --test-key
 python scripts/build_web4.py hosted            # dist/hosted/4: loader, frame, Worker, build.json (SRI)
-QL_CONTRACT=<quranlab-contract at 564c144>/sdk_4.0.0 QL_TEST_BUILD=<protected test build sdk/v4.0> npm test && npm run test:3x
+QL_CONTRACT=<quranlab-contract at bee56c8>/sdk_4.0.0 QL_TEST_BUILD=<protected test build sdk/v4.0> npm test && npm run test:3x
 python scripts/build_web4.py hosted --test && QL_TEST_BUILD=... node scripts/browser-web4.mjs
 QL_TEST_BUILD=... node scripts/bench-web4.mjs <clip.f32>
 ```
 
-The tests use the contract's test keys (a default build of the Core is its test release, 4.0.0-c1) and a local
+The production bundle and the Node package name the engine of the release as their built-in (4.1.0: 20261205.581d82ad727e,
+Core 4.1.0-c4). The tests use the contract's test keys (a default build of the Core is its test release, 4.0.0-c1) and a local
 stand-in for Quran Lab's API and CDN; they never call a production endpoint. CI runs them on Quran Lab's own runner
 (`.github/workflows/ci.yml`). `docs/server-for-web-4.md` is what Quran Lab's servers do for this SDK;
 `docs/core-requests.md` lists what this SDK asks of the Core.

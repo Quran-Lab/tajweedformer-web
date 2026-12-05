@@ -25,7 +25,7 @@ function client({ appVersion, appBuild, pin = null } = {}) {
   const fetch = async (url, init = {}) => {
     const u = new URL(url);
     seen.push({ path: u.pathname, query: u.search.slice(1), body: init.body ? JSON.parse(init.body) : null, headers: init.headers || {} });
-    if (u.pathname === '/v1/attest') return new Response(JSON.stringify({ token: 'tok', expires_in: 86400 }), { status: 200 });
+    if (u.pathname === '/v1/attest') return new Response(JSON.stringify({ token: 'qlt_tok', expires_in: 86400 }), { status: 200 });
     if (u.pathname === '/v1/register') return new Response('{}', { status: 200 });
     if (u.pathname === '/v1/config') {
       if (init.headers && init.headers['if-none-match']) return new Response(null, { status: 304 });

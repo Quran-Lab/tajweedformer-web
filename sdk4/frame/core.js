@@ -91,7 +91,7 @@ export class Core {
     this.state = state;
     this.saves = 0; // how many times the Core saved its state (lease-store.js keeps the newest)
     this.fnErr = null; // the first exception a callback swallowed (for the call's error message)
-    // R402-4 (b): the first file callback that answered a failure without an exception (read, write, commit, remove):
+    // 4.0.2: the first file callback that answered a failure without an exception (read, write, commit, remove):
     // a storage failure of the Core with no store failure behind it names it
     this.fnFail = null;
     this._streamCb = new Map();
@@ -208,9 +208,12 @@ export class Core {
     return this._with([l, o], () => { const n = this.M._qlc_lease_eph(l, lease.length, o, 65); return n > 0 ? this.M.HEAPU8.slice(o, o + n) : null; });
   }
 
-  /** The binary lease of the answer, for this build and its signed manifest: { exp, refreshAfter }. */
-  async leaseAccept(lease, manifest, build) {
+  /** The binary lease of the answer, for this build and its signed manifest: { exp, refreshAfter }. `ready`: called
+   * right before qlc_lease_accept, after the key agreement it waits for (nothing runs between the two); it may throw,
+   * and the lease is then not handed to the Core (4.1.0: a window that ended meanwhile). */
+  async leaseAccept(lease, manifest, build, ready = null) {
     await this.keys.prepareAgree(this.eph(lease));
+    if (ready) ready();
     const l = this._bytes(lease), m = this._bytes(manifest), b = this._cstr(build), o = this._alloc(16);
     return this._with([l, m, b, o], () => {
       this._check(this.M._qlc_lease_accept(this.ptr, l, lease.length, m, manifest.length, b, o, o + 8), 'qlc_lease_accept');
@@ -218,7 +221,24 @@ export class Core {
     });
   }
 
-  /** A refusal body of the lease route: true when it was a verified stop (the lease and the files are gone). */
+  /**
+   * Spec fix 17 (18.4.7.4, UPDATE_41.md 44.8): a lease answer's `time`, the server's signed time, handed to the Core
+   * before qlc_lease_accept of the same answer, so the lease is judged at the server's time (a Core whose clock ran
+   * ahead takes a fresh lease, never refuses it as expired). { status, detail } as the Core gives them (QLC_OK, detail
+   * 0: it answered the Core's own ask and set its clock; QLC_D_TIME_STALE: forward only; QLC_E_LEASE with a
+   * QLC_D_TIME_* detail: nothing changes). Null from a Core that does not export qlc_lease_time (c3 and before: it is
+   * handed nothing), and for anything that is not a string. Never throws: never an error the app sees.
+   */
+  leaseTime(time) {
+    if (typeof this.M._qlc_lease_time !== 'function' || typeof time !== 'string' || !time) return null;
+    try {
+      const b = utf8(time), p = this._bytes(b);
+      return this._with([p], () => { const status = this.M._qlc_lease_time(this.ptr, p, b.length); return { status, detail: this.M._qlc_detail(this.ptr) }; });
+    } catch (_) { return null; }
+  }
+
+  /** A refusal body of the lease route: true when it was a verified stop (the lease and the files are gone). The Core
+   * takes the body's `time` first (qlc_refusal_accept, spec fix 17): the whole body is handed over as it came. */
   refusalAccept(bodyText, apiKeyId) {
     const b = this._bytes(utf8(bodyText)), k = this._cstr(apiKeyId);
     return this._with([b, k], () => {

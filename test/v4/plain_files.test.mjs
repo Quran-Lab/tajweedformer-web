@@ -1,6 +1,6 @@
-// A build's plain files as production stores them (developer report fb_f5da03d55e58a8ea, 11-23): the calibration is
+// A build's plain files as the server's builds store them (fixed in 4.0.3): the calibration is
 // `calibration.json.gz` (encoding gzip, `decoded` calibration.json) and the self-test set is gzip under `selftest/`.
-// Up to this patch the frame kept the gzip bytes under the stored path: the Core reads the plain calibration at its decoded
+// Up to 4.0.5 the frame kept the gzip bytes under the stored path: the Core reads the plain calibration at its decoded
 // path, found none, and model.calibration was null; the sample clips were looked up
 // by selftest/selftest.json, which such a build does not list, and were none. Apple, Android and C inflate the plain
 // gzip files to their decoded paths. Through the real Core, against the fake API and CDN serving the test build so.
@@ -8,11 +8,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
-import { fakeServer, PLAIN_CLIP } from './helpers/fake-api.mjs';
+import { fakeServer, patient, PLAIN_CLIP, as40x } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
 import { QLC } from '../../sdk4/frame/core.js';
-import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
+import { MemoryFiles, MemoryKV, inBuild } from '../../sdk4/frame/stores.js';
 
 const engine = await loadEngine();
 const dir = testBuild();
@@ -20,7 +20,7 @@ const skip = !engine ? 'no packaged engine (python scripts/build_web4.py engine)
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 async function load(srv, { kv = new MemoryKV(), files = new MemoryFiles() } = {}) {
-  const c = (new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
     trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false }));
   await c.init();
   return c;
@@ -38,8 +38,8 @@ test('a gzip calibration (production\'s form): model.calibration is the plain ca
   assert.equal(sha(info.calibration.text), entry.decoded.sha256, 'the plain calibration.json');
   assert.equal(info.calibration.sha256, entry.decoded.sha256, 'its SHA-256 is the decoded file\'s, as Apple, Android and C give it');
   assert.ok(JSON.parse(info.calibration.text).contexts, 'readable JSON');
-  assert.equal(await files.has(QLC.FORM_PLAIN, 'calibration.json'), true, 'kept at its decoded path, where the Core reads it');
-  assert.equal(await files.has(QLC.FORM_PLAIN, 'calibration.json.gz'), false, 'no gzip copy kept');
+  assert.equal(await files.has(QLC.FORM_PLAIN, inBuild(srv.build, 'calibration.json')), true, 'kept at its decoded path (in its build), where the Core reads it');
+  assert.equal(await files.has(QLC.FORM_PLAIN, inBuild(srv.build, 'calibration.json.gz')), false, 'no gzip copy kept');
   await c.close();
   // the next start: on the device already, not asked again
   const before = asked(srv, 'calibration.json.gz');
@@ -55,13 +55,17 @@ test('a device 4.0.2 to 4.0.5 left with the gzip calibration under its stored pa
   const a = await load(srv, { files, kv });
   await a.openModel();
   await a.close();
-  // what those versions kept: the stored (gzip) bytes under the stored path, nothing at the decoded path
+  // what those versions kept (4.0.x names: every file by its path alone): the stored (gzip) bytes under the stored
+  // path, nothing at the decoded path. 4.1.0 reads such files as the build the kept lease is for (_layout)
+  as40x(files, kv);
   await files.drop(QLC.FORM_PLAIN, 'calibration.json');
   await files.put(QLC.FORM_PLAIN, 'calibration.json.gz', srv.plain.files.get('calibration.json.gz'));
   const b = await load(srv, { files, kv });
   const info = await b.openModel();
   assert.ok(info.calibration, 'model.calibration is there after the update');
+  assert.equal(info.bytesDownloaded, srv.plain.files.get('calibration.json.gz').length, 'only the calibration downloaded: the 4.0.x device forms opened');
   assert.equal(await files.has(QLC.FORM_PLAIN, 'calibration.json.gz'), false, 'the old gzip copy dropped');
+  assert.equal(await files.has(QLC.FORM_PLAIN, 'calibration.json'), true, 'the plain one beside the 4.0.x files of its build');
   await b.close();
 });
 

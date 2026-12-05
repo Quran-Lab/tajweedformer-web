@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { QuranLab } from '../../web/platform/client.js';
 import { QuranLab4 } from '../../sdk4/frame/api4.js';
 import { Controller, SdkError } from '../../sdk4/frame/controller.js';
-import { MemoryFiles, MemoryKV, StateStore } from '../../sdk4/frame/stores.js';
+import { MemoryFiles, MemoryKV, StateStore, inBuild } from '../../sdk4/frame/stores.js';
 import { QLC } from '../../sdk4/frame/core.js';
 import { Endpoints, ROLES } from '../../sdk4/shared/endpoints.js';
 import { respond, signedConfig, TRUSTED } from './helpers/vector-answers.mjs';
@@ -142,7 +142,8 @@ async function fileClass(a) {
   await files.put(QLC.FORM_CDN, 'f.part.0', FILE.slice(0, 500));
   c.state.set('part:f', { size: SIZE, block: 500, n: 1, validator: null });
   let err = null;
-  try { await c._get(`https://${C}/models/x/f`, { size: SIZE, keep: 'f' }); } catch (e) { err = e; }
+  // (the kept bytes: a 4.0.x record of the path, read for this build's file, b1)
+  try { await c._get(`https://${C}/models/x/f`, { size: SIZE, keep: { key: inBuild('b1', 'f#0000000000000000'), path: 'f', build: 'b1' } }); } catch (e) { err = e; }
   if (s.seen.length > 1) return 'unreachable';
   if (!err) return 'taken';
   return err.why === 'rate_limited' ? 'slow_down' : err.why === 'refused' || (err.http_status >= 400 && err.http_status < 500) ? 'refused' : `error ${err.why}`;
@@ -200,7 +201,7 @@ test('downloads_if_range: no If-Range on any request of any download case, which
   assert.ok(withValue > 0, 'some cases give a value an SDK may send (to the host that gave it)');
 });
 
-// first_manifest (28.4): a build's manifest before the install holds a lease for it comes from the folder qlab-api
+// first_manifest (28.4): a build's manifest before the install holds a lease for it comes from the folder the API
 // names (the early fetch's folder, Controller._predictedBase: /models, the config's model, the build, its folder);
 // with a lease held, from that lease's folder. Both through the models order (a base host that is not one of the
 // role's first); the hosts asked, with P the first host and with P a backup host.

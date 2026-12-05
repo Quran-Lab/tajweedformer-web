@@ -1,4 +1,4 @@
-// ONE_SHEET_40 26.1 on the web (owner, 11-19: every app is a normal app): 4.0 has no audience option. A page or desktop
+// ONE_SHEET_40 26.1 on the web (every app is a normal app): 4.0 has no audience option. A page or desktop
 // app that still passes `audience`, whatever its value (undefined as an own key too), is refused at once with
 // invalid_argument; the message names the option, says it was removed because every app shows the same sharing sheet,
 // and points to docs/migrating-to-4.md. Every entry that takes client options: the loader's create() (it stops before it

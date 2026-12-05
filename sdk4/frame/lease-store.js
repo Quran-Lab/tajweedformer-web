@@ -1,5 +1,5 @@
-// The web lease across page loads (owner, 11-18: "web keeps a lease across page loads, ... stored with a
-// non-extractable WebCrypto key, instead of one lease per page"; contract 18.4.9 as amended for it). The lease is kept
+// The web lease across page loads, stored with a non-extractable WebCrypto key instead of one lease per page
+//. The lease is kept
 // for as long as the server made it (its exp, set by Quran Lab) and its grace; the frame sets no length of its own.
 //
 // One record per site and developer key in the frame's KV (IndexedDB on Quran Lab's frame origin, partitioned by the
@@ -14,7 +14,9 @@
 //           install hash as associated data, so a record never opens for another site, key or install
 //   cert    the install certificate the lease rides on (signed by the server, public)
 //   lease   what the frame needs beside the Core to use the lease: build, base, exp, refresh_after (server times), the
-//           lease's ephemeral public key (public), the build's source (version, model id, key id)
+//           lease's ephemeral public key (public), the build's source (version, model id, key id); from 4.1.0 `kept`,
+//           the kept leases of section 44 (the build in use's and a new build's: each lease's bytes as the Core
+//           accepted it, base64url, with its record), put back with qlc_lease_accept after an update window
 //   mirror  the piece mirror (piece.js) as it stood when the Core's state was saved
 //   made, wall, coreNow   when the keys were made, the device clock and the Core's clock at the last save
 //
@@ -100,7 +102,7 @@ export class LeaseStore {
     this.seal = null;
     this.made = null;
     this._q = Promise.resolve();
-    this.onFailure = null; // R402-3: hears of a save that failed (the controller: a silent report, storage/write)
+    this.onFailure = null; // 4.0.2: hears of a save that failed (the controller: a silent report, storage/write)
   }
 
   async _name() { if (!this.name) this.name = await recordName(this.site, this.key); return this.name; }

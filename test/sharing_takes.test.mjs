@@ -174,7 +174,7 @@ test('gap rounding, take starts and the take list as the server takes it', () =>
   assert.equal(takeStartMs(19184000, 16000), 1199000);
   const ok = [{ start_ms: 0, gap_ms: 0 }, { start_ms: 5000, gap_ms: 1200 }, { start_ms: 8000, gap_ms: 800 }];
   assert.deepEqual(takeList(ok), ok);
-  // 4.0: a gap up to the 60 s window (the server takes up to 60000 from qlab-api 462b997)
+  // 4.0: a gap up to the 60 s window (the server takes up to 60000)
   for (const gap of [10000, 12000, 15000, 60000]) assert.deepEqual(takeList([ok[0], { start_ms: 5000, gap_ms: gap }]), [ok[0], { start_ms: 5000, gap_ms: gap }], `gap ${gap}`);
   assert.equal(takesBody(ok), '{"takes":[{"start_ms":0,"gap_ms":0},{"start_ms":5000,"gap_ms":1200},{"start_ms":8000,"gap_ms":800}]}');
   // a recording recovered at 7999 ms keeps the takes that start before it; fewer than 2: no list
@@ -431,7 +431,7 @@ test('background, the close call, sharing off, a take that never ended', async (
 });
 
 // ------------------------------------------------------------------------------------------------
-// the real pipeline: libopus, storage, the outbox, a stub qlab-api and R2
+// the real pipeline: libopus, storage, the outbox, a stub API and R2
 
 class Server {
   constructor(now = () => Date.now()) {

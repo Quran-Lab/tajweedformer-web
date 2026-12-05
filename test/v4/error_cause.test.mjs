@@ -18,7 +18,7 @@ import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
 import { QLC } from '../../sdk4/frame/core.js';
 import { Microphone } from '../../web/api/microphone.js';
 import { fakeMicrophone } from '../helpers/fakemic.mjs';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 
 const V = JSON.parse(readFileSync(new URL('../vectors40/errors_40.json', import.meta.url), 'utf8'));
@@ -29,7 +29,7 @@ const skip = !engine ? 'no packaged engine (python scripts/build_web4.py engine)
 const js = (c) => (c === null ? undefined : Object.fromEntries(Object.entries(c).map(([k, v]) => [{ http_status: 'httpStatus', error_name: 'errorName', error_code: 'errorCode' }[k] || k, v])));
 
 test('errors_40.json causes: every row through the builder (the code the SDK gave, the report\'s fields, needs from on_device)', () => {
-  assert.equal(V.causes.length, 15);
+  assert.ok(V.causes.length >= 17, `${V.causes.length} rows`); // (4.0.5: 24.14's two rows appended)
   for (const r of V.causes) {
     const c = publicCause({ stage: r.stage, reason: r.reason, http_status: r.http_status, error_name: r.error_name, error_code: r.error_code }, r.code,
       r.on_device === 'complete' ? 'lease' : 'model');
@@ -114,9 +114,9 @@ test('a cause that crossed with more than tokens: only the six fields, each held
 // ---- the failures through the frame's real Controller and Core
 
 function controller(srv, { fetch = srv.fetch, files = new MemoryFiles(), kv = new MemoryKV(), clock = null } = {}) {
-  return new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch, files, kv, engine,
+  return patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch, files, kv, engine,
     trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, download: { pausesMs: [0, 0, 0, 0, 0] },
-    ...(clock ? { clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() } } : {}) });
+    ...(clock ? { clock: () => Date.now() + clock.off, coreClock: { wall: () => Date.now() + clock.off, boot: () => performance.now() + clock.off } } : {}) }));
 }
 const cdnFile = (url) => { const u = new URL(url); return u.host === 'cdn.test' && /\/sdk\/[^/]+\/.+/.test(u.pathname) && !u.pathname.endsWith('/manifest.json'); };
 

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { webcrypto } from 'node:crypto';
-import { fakeServer, vector, edSignBytes, signerPub, unb64u, b64u } from './helpers/fake-api.mjs';
+import { fakeServer, vector, edSignBytes, signerPub, unb64u, b64u, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -44,8 +44,8 @@ test('piece.json through this binding: the Core takes the signed pieces and refu
 });
 
 async function session(srv, kv, files = new MemoryFiles(), { leaseStore } = {}) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
-    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, ...(leaseStore === false ? { leaseStore: false } : {}) });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files, kv, engine,
+    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false, ...(leaseStore === false ? { leaseStore: false } : {}) }));
   await c.init();
   return c;
 }
@@ -56,8 +56,10 @@ async function reopen(c) { c.closeModel(); await c.openModel(); }
 // one lease request answered as planned (st.plan); a failed one is expected
 async function ask(c, plan, { fails = false } = {}) {
   c.ql.config = c.ql.config || null;
-  // the vector's asks are apart in time: a busy answer's Retry-After hold of its route (28.11 item 2, 4.0.2) has passed
+  // the vector's asks are apart in time: a busy answer's Retry-After hold of its route (28.11 item 2, 4.0.2) has passed,
+  // and so have 30 minutes since a good lease (4.1.0, the lease floor of UPDATE_41.md 44.6.5)
   c.ep.holds.clear();
+  c._leaseGood.clear();
   const src = await c._source(null);
   if (fails) await assert.rejects(c._lease(src)); else await c._lease(src);
 }
@@ -121,10 +123,13 @@ test('a lease the Core refuses: the answer\'s piece is not handed over; a piece 
   await c.openModel(); // ask0, 7 pending, in force at the open
   srv.state.pieces.push(piece8);
   srv.state.corruptLease = true;
-  await assert.rejects(c._lease(await c._source(null)), (e) => e.code === 'model_invalid' || e.code === 'engine_failed');
+  // (4.0.5, ATTEST_40.md 40.5: a lease the Core refuses as it arrives is invalid_answer with its check, download_failed)
+  c._leaseGood.clear(); // (the asks apart in time: past the lease floor of 44.6.5)
+  await assert.rejects(c._lease(await c._source(null)), (e) => e.code === 'download_failed' && e.why === 'invalid_answer' && typeof e.error_code === 'string');
   srv.state.pieces.push(pieceBad);
   await c._lease(await c._source(null)); // ask7, accepted; the bad piece changes nothing
   await reopen(c);
+  c._leaseGood.clear();
   await c._lease(await c._source(null)); // still 7: 8 was never handed over, the bad piece never taken
   assert.deepEqual(srv.state.askedPieces, [0, 7, 7, 7]);
   const v = Object.values(c.state.get('telemetry.days'))[0].v4;
@@ -162,26 +167,26 @@ test('engine_load_failed: a build that is not the signed bytes is reported, and 
   assert.equal(direct.id, PREV);
   assert.equal(direct.why, 'previous');
   assert.deepEqual(direct.failures, [{ id: CUR, cause: 'sha256' }]);
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files: new MemoryFiles(), kv: new MemoryKV(),
-    loadEngine: loader, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files: new MemoryFiles(), kv: new MemoryKV(),
+    loadEngine: loader, trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false }));
   const init = await c.init();
   assert.equal(init.engine.id, PREV);
   await c.ql.flush();
   const issue = srv.state.issues.find((i) => i.code && i.code.startsWith('engine_load_failed'));
   assert.ok(issue, JSON.stringify(srv.state.issues));
-  assert.equal(issue.kind, 'engine_failed', 'a kind qlab-api accepts (ISSUE_KINDS)');
+  assert.equal(issue.kind, 'engine_failed', 'a kind the server accepts (ISSUE_KINDS)');
   assert.equal(issue.code, `engine_load_failed:${CUR}:sha256`);
-  assert.match(issue.code, /^[A-Za-z0-9_.:-]{1,64}$/, 'the issue code form qlab-api accepts');
-  assert.equal(issue.sdk_version, '4.0.3');
+  assert.match(issue.code, /^[A-Za-z0-9_.:-]{1,64}$/, 'the issue code form the server accepts');
+  assert.equal(issue.sdk_version, '4.1.0');
   await c.close();
 });
 
 test('engine_load_failed: when no build loads, each is reported and sent before the start fails', { skip: skipFlow }, async () => {
   const es = await engineServer({ corrupt: [CUR], missing: [PREV] });
   const srv = await fakeServer({ cdnDir: dir });
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files: new MemoryFiles(), kv: new MemoryKV(),
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch, files: new MemoryFiles(), kv: new MemoryKV(),
     loadEngine: () => loadHostedEngine({ base: 'https://web.test/4/engine/', config: cfg, pinned: es.pinned, fetch: es.fetch, importModule: async () => ({ default: engine.factory }) }),
-    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false });
+    trustedKeys: [srv.trustedKey], turnstile: srv.turnstile, autoSend: false }));
   await assert.rejects(c.init(), (e) => e.code === 'signature_invalid');
   assert.deepEqual(srv.state.issues.map((i) => i.code).sort(), [`engine_load_failed:${CUR}:sha256`, `engine_load_failed:${PREV}:index`].sort());
 });

@@ -694,7 +694,7 @@ export class Outbox {
     const f = this.flags() || {};
     if (f.contributions === false) return { ok: false, why: 'sharing is turned off for this app' };
     const trust = f.upload_trust && f.upload_trust[this.platform];
-    // owner decision (11-07): web and desktop upload at the lower trust tier (`capped`: per-key and
+    // by design: web and desktop upload at the lower trust tier (`capped`: per-key and
     // per-contributor caps, sessions marked attested=false); an absent entry means that tier for them
     const tier = trust || (['ios', 'macos', 'android'].includes(this.platform) ? 'attested' : 'capped');
     if (tier === 'off') return { ok: false, why: `uploads are off for ${this.platform} (upload_trust)` };

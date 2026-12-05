@@ -1,4 +1,4 @@
-// Hosted frame patch R402-4 (11-24 morning read of R402-3's field reports), beside the calibration fix:
+// The hosted frame's fixes of 4.0.2 for storage failures, beside the calibration fix:
 //   (a) an OPFS write that fails during an install for a reason other than another page holding the file (UnknownError
 //       at opfs_put on iOS Safari 26/27, QuotaExceededError at opfs_write) moves the page load to the memory store and
 //       the install goes on there, as a browser whose OPFS probe fails already does; said once, silently
@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { fakeServer } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { fakeOpfs, install, dom } from './helpers/fake-opfs.mjs';
-import { Controller, frameAppOf, memoryFallbackOf, frameReports, SdkError } from '../../sdk4/frame/controller.js';
+import { Controller, frameAppOf, memoryFallbackOf, SdkError } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV, openFiles, storeFailure } from '../../sdk4/frame/stores.js';
 import { QLC, CoreError } from '../../sdk4/frame/core.js';
 import { errorOf } from '../../sdk4/frame/serve.js';
@@ -107,7 +107,7 @@ test('(b) a Core storage failure with no store failure behind it names the Core 
   assert.equal(classify(bare).error_code, 'qlc_install:7', 'the field had "-3"');
   const read = c._coreError(Object.assign(new CoreError(QLC.E_STORAGE, 0, 'qlc_model_open'), { hostOp: 'read' }), 'open');
   assert.equal(classify(read).error_code, 'qlc_model_open:0:read');
-  // a store failure behind it keeps naming the store's call (R402-3)
+  // a store failure behind it keeps naming the store's call
   const tagged = c._coreError(Object.assign(new CoreError(QLC.E_STORAGE, 0, 'qlc_install'), { cause: storeFailure(dom('UnknownError'), 'opfs_write') }), 'x');
   assert.equal(classify(tagged).error_code, 'opfs_write');
   // never past the report's 32 characters
@@ -152,21 +152,17 @@ test('(c) every report the frame makes carries error.frame, the app it was made 
   await c.close();
 });
 
-test('(c) a report keeps the frame it occurred under (one an older frame queued keeps none); a 400 for a body with error.frame is sent once more without it', async () => {
+test('(c) a report keeps the frame it occurred under; a 400 for a body with error.frame is sent once more without it', async () => {
   const m = new Map();
   const state = { get: (k) => (m.has(k) ? structuredClone(m.get(k)) : null), set: (k, v) => { if (v == null) m.delete(k); else m.set(k, structuredClone(v)); } };
   const r = new ErrorReports({ state, top: () => ({ platform: 'web', sdk_version: '4.0.2' }) });
-  // an older frame's report, still queued
-  assert.equal(r.occur({ stage: 'session', reason: 'other', code: 'engine_failed', error_name: 'UnknownError' }), true);
-  frameReports(r, 'aaaaaaaaaaaa');
+  r.frame = 'aaaaaaaaaaaa';
   assert.equal(r.occur({ stage: 'storage', reason: 'unavailable', code: 'none', error_code: 'opfs_put' }), true);
-  assert.deepEqual(r.queue.map((q) => q.fields.frame), [undefined, 'aaaaaaaaaaaa']);
-  // counted again on this frame: still this frame's
-  assert.equal(r.occur({ stage: 'storage', reason: 'unavailable', code: 'none', error_code: 'opfs_put' }), false);
-  assert.deepEqual(r.queue.map((q) => [q.count, q.fields.frame]), [[1, undefined], [2, 'aaaaaaaaaaaa']]);
+  r.frame = 'bbbbbbbbbbbb';
+  assert.equal(r.queue[0].fields.frame, 'aaaaaaaaaaaa');
   const bodies = [];
   const old = async (b) => { bodies.push(b); if (b.error.frame !== undefined) throw Object.assign(new Error('400'), { status: 400 }); };
-  assert.equal(await r.flush(old), 2, 'both taken (the second without the field)');
-  assert.deepEqual(bodies.map((b) => b.error.frame), [undefined, 'aaaaaaaaaaaa', undefined]);
+  assert.equal(await r.flush(old), 1, 'taken without the field');
+  assert.deepEqual(bodies.map((b) => b.error.frame), ['aaaaaaaaaaaa', undefined]);
   assert.equal(r.queue.length, 0);
 });

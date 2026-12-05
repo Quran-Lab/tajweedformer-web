@@ -1,11 +1,11 @@
-// The invisible Turnstile check (owner, 11-18; contract 18b4bc3, 18.4.9; qlab-api c261dc2): a learner never sees a check
+// The invisible Turnstile check: a learner never sees a check
 // and is never refused for one. A token: the page session certificate. No token (the invisible check failed or timed out),
 // a doubtful token, or Turnstile's outage: the server gives the 24-hour class with `turnstile: unverified`, the frame
 // opens the model and files the silent report lease, turnstile_unverified, and the next lease asks again. A token that is
 // not ours (another cdata): a refusal, asked again once, then server_rejected. Through the frame and the test Core.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeServer } from './helpers/fake-api.mjs';
+import { fakeServer, patient } from './helpers/fake-api.mjs';
 import { loadEngine, testBuild } from './helpers/env.mjs';
 import { Controller } from '../../sdk4/frame/controller.js';
 import { MemoryFiles, MemoryKV } from '../../sdk4/frame/stores.js';
@@ -15,8 +15,8 @@ const dir = testBuild();
 const skip = !engine ? 'no packaged engine' : !dir ? 'no protected test build (QL_TEST_BUILD)' : false;
 
 async function page(srv, turnstile) {
-  const c = new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch,
-    files: new MemoryFiles(), kv: new MemoryKV(), engine, trustedKeys: [srv.trustedKey], turnstile, autoSend: false, leaseStore: false });
+  const c = patient(new Controller({ key: srv.apiKey, site: srv.site, apiUrl: 'https://api.test', modelsUrl: 'https://cdn.test/models', fetch: srv.fetch,
+    files: new MemoryFiles(), kv: new MemoryKV(), engine, trustedKeys: [srv.trustedKey], turnstile, autoSend: false, leaseStore: false }));
   await c.init();
   return c;
 }

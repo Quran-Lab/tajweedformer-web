@@ -2,8 +2,8 @@
 // so typed code that sets one does not build, and plain JavaScript that passes one, whatever its value, is refused at
 // once with invalid_argument. The message names the option, says why it was removed and points to the migration
 // guide. A key that is read and ignored would let a developer believe it still does something.
-// - `analytics` (ANALYTICS_40 22.2; owner, 11-16): the anonymous analytics are always on in 4.0.
-// - `audience` (ONE_SHEET_40 26.1; owner, 11-19): every app shows the same sharing sheet under the same ask rules;
+// - `analytics` (ANALYTICS_40 22.2): the anonymous analytics are always on in 4.0.
+// - `audience` (ONE_SHEET_40 26.1): every app shows the same sharing sheet under the same ask rules;
 //   there is no other sheet for an app to select.
 import { invalid } from '../../web/api/errors.js';
 

@@ -17,7 +17,7 @@ import { PlatformError } from '../../web/platform/client.js';
 // the folder of the shared 3.0 contract (errors.json, vectors/), where there is one
 const SHARED = process.env.TAJWEED_CONTRACT_30 ? path.join(process.env.TAJWEED_CONTRACT_30, 'errors.json') : '';
 // the SHA-256 of the shared catalogue this SDK was built with; changes only together with the embedded copy
-const RECORDED_SHA256 = '923da8f3d66e765a34574c4e12cbce5ae963688f407a07106f46dcd865fad3bd'; // contract 3c62bf3: the fix of sharing_unavailable
+const RECORDED_SHA256 = '8a13cc0a121ab6aa96cb6da808070702b90fbe7105ed11bb19d402396fdefa20'; // contract 1804140 (the same at f9e74b9): the iOS fix of lease_attestation_required (24.14)
 
 test('the embedded catalogue is the shared errors.json, byte for byte', { skip: existsSync(SHARED) ? false : 'TAJWEED_CONTRACT_30 is not set (the folder of the shared 3.0 contract)' }, () => {
   assert.ok(Buffer.from(ERRORS_JSON, 'utf8').equals(readFileSync(SHARED)), 'run: node scripts/gen_errors.mjs <errors.json>');
@@ -74,7 +74,9 @@ test('every internal failure maps to a catalogue code', () => {
   assert.equal(map(Object.assign(new Error('x'), { name: 'NotAllowedError' })), 'microphone_denied');
   assert.equal(map(Object.assign(new Error('x'), { name: 'NotFoundError' })), 'microphone_unavailable');
   assert.equal(map(Object.assign(new Error('x'), { name: 'QuotaExceededError' })), 'storage_full');
-  assert.equal(map(new RangeError('x')), 'invalid_argument');
+  // 4.0.5: an internal RangeError or TypeError is the call's fallback; only a check of the app's arguments is invalid_argument
+  assert.equal(map(new RangeError('x')), 'engine_failed');
+  assert.equal(map(Object.assign(new RangeError('x'), { qlArgument: true })), 'invalid_argument');
   assert.equal(map(new Error('boom')), 'engine_failed');
   assert.equal(map(new Error('boom'), { fallback: 'storage_failed' }), 'storage_failed');
   const same = new TajweedError('cancelled');

@@ -11,7 +11,7 @@ import { ROLES, SUFFIXES, CONFIG_ROLES, HEAD_MS, PROBE_MS, LOADER_SWITCH_MS, FRA
   hostAllowed, roleList, baseParts, Endpoints } from '../../sdk4/shared/endpoints.js';
 import { configAccept, acceptJson } from '../../web/platform/client.js';
 import { answerOutcome, PAUSES_MS } from '../../sdk4/frame/controller.js';
-import { hostsFetch, TRUSTED } from './helpers/vector-answers.mjs';
+import { hostsFetch, respond, TRUSTED } from './helpers/vector-answers.mjs';
 
 const V = JSON.parse(readFileSync(new URL('../vectors40/endpoints_40.json', import.meta.url), 'utf8'));
 const CONTRACT = process.env.QL_CONTRACT;
@@ -67,11 +67,15 @@ const acceptFor = (route) => (route === 'config' ? configAccept(TRUSTED, () => D
     // the Core stands in for the lease route: it accepts the lease the vector says it accepts
     : route === 'model-key' ? async (res) => { try { const j = await res.json(); return j.core === 'accepted' ? j : null; } catch (_) { return null; } } : null);
 
-// one request on `ep`: what the vector's step names (the hosts asked, the class, the host that ended it, fallback, probe)
+// one request on `ep`: what the vector's step names (the hosts asked, the class, the host that ended it, fallback, probe).
+// 28.12 (4.0.5): a route that is not a safe GET sends its next host GET /v1/health first, and moves there only once it
+// answers 2xx; the stand-in answers it as that host is (an answer: 200; none: no answer; stalled: never). A probe is no
+// host asked, so the hosts asked are the vector's
 async function one(ep, role, step, route) {
   const h = hostsFetch(step.answers, route);
+  const probeFetch = (url, init = {}) => { const a = step.answers[new URL(url).host]; return respond(a && a.status ? { status: 200, body: 'json' } : a, 'health', { signal: init.signal }); };
   let got;
-  try { got = await ep.request(role, '/v1/x', {}, { fetch: h.fetch, accept: acceptFor(route), notModified: route === 'config', stage: 'config' }); } catch (e) {
+  try { got = await ep.request(role, '/v1/x', {}, { fetch: h.fetch, probeFetch, accept: acceptFor(route), notModified: route === 'config', stage: 'config' }); } catch (e) {
     got = { cls: 'unreachable', host: null, fallback: e.qlFallback, probe: e.qlProbe };
   }
   return { asked: h.asked, class: got.cls, by: got.cls === 'unreachable' ? null : got.host, fallback: got.fallback, probe: got.probe, got };
@@ -153,4 +157,39 @@ test('one page, one sticky host per role (28.3): share and adopt carry P and its
   frame.useConfig({ api: [ROLES.api[1], ROLES.api[0]] }, true);
   assert.equal(frame.roles.api.p, ROLES.api[1]);
   assert.equal(told.length, 1);
+});
+
+test('28.3 item 5 (4.0.5): P and its time are kept per connection type; a list that changes starts every type again', async () => {
+  const { Endpoints, ROLES: R } = await import('../../sdk4/shared/endpoints.js');
+  let conn = 'cellular', now = 1_000_000;
+  const ep = new Endpoints({ clock: () => now, connType: () => conn });
+  const ro = ep.roles.models;
+  ro.settle(R.models[1], now, false);
+  assert.equal(ro.p, R.models[1], 'P on cellular');
+  conn = 'wifi';
+  assert.equal(ro.p, R.models[0], 'Wi-Fi has its own P, the first host');
+  assert.deepEqual(ro.order(now).order[0], R.models[0]);
+  ro.settle(R.models[2], now, false);
+  conn = 'cellular';
+  assert.deepEqual([ro.p, ro.since], [R.models[1], now], 'cellular kept its own');
+  conn = 'satellite';
+  assert.equal(ro.p, R.models[0], 'a type that is not one is other');
+  ep.useConfig({ models: [R.models[3], R.models[0]] }, true);
+  for (const c of ['cellular', 'wifi', 'other']) { conn = c; assert.equal(ro.p, R.models[3], `${c}: the new list's first host`); }
+});
+
+test('an api answer read whole leaves no body bound behind: its timer held the request (its init and route check, so the client and its Core) for 30 s', async () => {
+  const ep = new Endpoints({ hosts: { api: ['api.test'] }, origins: { 'api.test': 'https://api.test' } });
+  const set = globalThis.setTimeout, clear = globalThis.clearTimeout;
+  const live = new Set();
+  globalThis.setTimeout = (f, ms, ...a) => { const t = set(f, ms, ...a); if (ms === 30_000) live.add(t); return t; };
+  globalThis.clearTimeout = (t) => { live.delete(t); return clear(t); };
+  try {
+    const f = ep.wrap(async () => new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }));
+    const r = await f('https://api.test/v1/config', { qlAccept: async () => ({ ok: true }) });
+    assert.equal((await r.json()).ok, true);
+    const e = await f('https://api.test/v1/events', { method: 'POST', body: '{}' });
+    assert.equal(e.status, 200);
+    assert.equal(live.size, 0, 'no 30 s body timer left once the answers were read');
+  } finally { globalThis.setTimeout = set; globalThis.clearTimeout = clear; }
 });

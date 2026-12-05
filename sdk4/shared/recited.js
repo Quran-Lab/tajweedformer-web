@@ -55,15 +55,21 @@ export function checkReport(surah, ayahFrom, ayahTo, opts) {
   return { surah, from: ayahFrom, to: ayahTo, outcome, perAyah };
 }
 
+/** ANALYTICS_40.md 22.7.2 item 4 (4.1.0): whether a range is ayahs of the Hafs table (reportRecited's). */
+export function inTable(surah, first, last) {
+  return Number.isInteger(surah) && surah >= 1 && surah <= 114 && Number.isInteger(first) && Number.isInteger(last) && first >= 1 && first <= last && last <= ayahsIn(surah);
+}
+
 /**
  * The counts of one finished take. `measured`: the Core's result ({ found, surah, first, last }) or null when the
  * detector did not run; `report`: the app's checked report or null; `seen`: the ayahs judged earlier in this
  * session (a Set of "surah:ayah", updated here). Returns { source: 'measured'|'app'|'none', measured, app, judged }.
+ * A measured range outside the ayah table (the Core never gives one) counts as nothing found (22.7.2 item 4, 4.1.0).
  */
 export function takeCounts(measured, report, seen = new Set()) {
   const out = { source: 'none', measured: null, app: null, judged: null };
   let surah, first, last;
-  if (measured && measured.found) {
+  if (measured && measured.found && inTable(measured.surah, measured.first, measured.last)) {
     out.source = 'measured';
     ({ surah, first, last } = measured);
     out.measured = { surah, ayahs: last - first + 1 };
@@ -84,7 +90,7 @@ export function takeCounts(measured, report, seen = new Set()) {
       if (!sameSurah || a < first || a > last) j.unpaired++;
     }
   }
-  // a range outcome's mistakes count once for the range (decided 11-14, as the Apple SDK); a perAyah entry's for its ayah
+  // a range outcome's mistakes count once for the range (as the Apple SDK does); a perAyah entry's for its ayah
   if (report.outcome && !report.outcome.correct && report.outcome.mistakes) j.mistakes += report.outcome.mistakes;
   for (let a = first; a <= last; a++) {
     const own = sameSurah ? report.perAyah[a] : null;
