@@ -361,8 +361,8 @@ python scripts/build_web4.py hosted --test && QL_TEST_BUILD=... node scripts/bro
 QL_TEST_BUILD=... node scripts/bench-web4.mjs <clip.f32>
 ```
 
-The production bundle and the Node package name the engine of the release as their built-in (4.1.0: 20261205.581d82ad727e,
-Core 4.1.0-c4). The tests use the contract's test keys (a default build of the Core is its test release, 4.0.0-c1) and a local
+The production bundle and the Node package name the engine of the release as their built-in (4.1.0: 20261118.4b211eb5e29a,
+Core 4.0.0-c3, as 4.0; the 4.1.0-c4 engine 20261205.581d82ad727e follows once the web's clock wiring is in). The tests use the contract's test keys (a default build of the Core is its test release, 4.0.0-c1) and a local
 stand-in for Quran Lab's API and CDN; they never call a production endpoint. CI runs them on Quran Lab's own runner
 (`.github/workflows/ci.yml`). `docs/server-for-web-4.md` is what Quran Lab's servers do for this SDK;
 `docs/core-requests.md` lists what this SDK asks of the Core.

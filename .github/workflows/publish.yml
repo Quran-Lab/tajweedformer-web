@@ -66,7 +66,8 @@ jobs:
         run: |
           node scripts/stamp-engine.mjs "$ENGINE"
           changed=$(git diff --name-only)
-          [ "$changed" = "sdk4/node/engine.js" ] || { echo "::error::the stamp changed: ${changed:-nothing}"; exit 1; }
+          # (nothing changed: the engine named is the one the source already names, which is right)
+          [ -z "$changed" ] || [ "$changed" = "sdk4/node/engine.js" ] || { echo "::error::the stamp changed: $changed"; exit 1; }
           git diff
           echo "Built-in engine of the Node entry: \`$ENGINE\`" >> "$GITHUB_STEP_SUMMARY"
       - name: The README's portal links say they came from npm (sdk.quranlab.ai/go/npm-tajweedformer), not from this repository

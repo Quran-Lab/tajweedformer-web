@@ -18,8 +18,10 @@ reference data's new calls are additions.
   `names()`, read from a public reference pack that `model.reference.fetch()` downloads once (about 1 MB) and
   `removeModels()` keeps. `units()` does not change. The types are `TajweedReferenceWord`, `TajweedReferenceUnitFlags`,
   `TajweedReferenceMadd`, `TajweedReferenceForm` and `TajweedReferenceCrossAyah`.
-- **The protected engine is 4.1.0-c4.** Its clock is set by Quran Lab's signed time, so a device whose clock runs ahead
-  no longer has a fresh model lease refused.
+- **Ready for the protected engine 4.1.0-c4.** The SDK hands the engine Quran Lab's signed time with every model lease
+  when the engine takes it, so with 4.1.0-c4 a device whose clock runs ahead no longer has a fresh lease refused. The
+  hosted SDK and the Node package go on with 4.0's engine for now; the move to 4.1.0-c4 comes later from Quran Lab's
+  side, with no change in an app.
 - **`prefetch()` while a take runs never fails because a file is in use:** the file waits on the device and is
   installed at the model's next open.
 - **One ayah search per take.** With `session.reportRecited()`, a range reported during the take, or within 30

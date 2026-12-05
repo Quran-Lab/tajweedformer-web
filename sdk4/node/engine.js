@@ -20,9 +20,10 @@ import { sha256Hex } from '../shared/bytes.js';
 import { writeAtomic } from './machine.js';
 import { SdkError } from '../frame/controller.js';
 
-/** The engine build this package was published with: 4.1.0, 20261205.581d82ad727e (Core 4.1.0-c4, quranlab-core c8377a2,
- * signed with Quran Lab's production key); scripts/stamp-engine.mjs sets another at publish, verified as served. */
-export const BUILTIN_ENGINE = '20261205.581d82ad727e';
+/** The engine build this package was published with: 4.1.0 keeps 4.0's, 20261118.4b211eb5e29a (Core 4.0.0-c3, signed with
+ * Quran Lab's production key; the 4.1.0-c4 engine waits for the clock wiring its Core needs here, scripts/build_web4.py
+ * PRODUCTION_ENGINE); scripts/stamp-engine.mjs sets the engine web.quranlab.ai serves at publish, verified as served. */
+export const BUILTIN_ENGINE = '20261118.4b211eb5e29a';
 /** The engine's path on every web_frame host (ENDPOINTS_40.md 28.6: Node takes the engine files from them, by 28.3). */
 export const ENGINE_PATH = '/4/engine/';
 export const ENGINE_BASE = `https://${ROLES.web_frame[0]}${ENGINE_PATH}`;
