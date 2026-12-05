@@ -217,7 +217,9 @@ export class Controller {
       const url = this.ep.origin(this.ep.roles.api.p) + '/v1/health';
       const node = !!(globalThis.process && globalThis.process.versions && globalThis.process.versions.node);
       Promise.resolve()
-        .then(() => f.call(globalThis, url, { redirect: 'error', ...(node ? {} : { mode: 'no-cors' }) }))
+        // (a browser's no-cors request keeps the default redirect, follow: WebKit refuses no-cors with any other, so the
+        // connection was never opened there and every page logged two console errors; Node's refuses redirects)
+        .then(() => f.call(globalThis, url, node ? { redirect: 'error' } : { mode: 'no-cors' }))
         .then((r) => (r && typeof r.arrayBuffer === 'function' ? r.arrayBuffer() : null))
         .catch(() => {});
     } catch (_) { /* never in the way */ }

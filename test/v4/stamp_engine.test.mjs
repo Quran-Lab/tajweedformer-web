@@ -29,14 +29,14 @@ async function host(indexFor) {
   return { fetch, asked, opts: { base: 'https://engine.test/4/engine/', pinned: [hex(PUB)], fetch } };
 }
 
-test('the source tree has one BUILTIN_ENGINE line, the production engine of 4.1.0; stamping rewrites that line only', () => {
+test('the source tree has one BUILTIN_ENGINE line, the production engine of 4.1.0 (4.0 and its c3 engine); stamping rewrites that line only', () => {
   const src = readFileSync(ENGINE_FILE, 'utf8');
-  // (4.1.0: the release names its engine, 20261205.581d82ad727e, Core 4.1.0-c4; the frame's production bundle the same,
+  // (4.1.0: the release names 4.0's engine, 20261118.4b211eb5e29a, Core 4.0.0-c3; the frame's production bundle the same,
   // scripts/build_web4.py PRODUCTION_ENGINE)
-  assert.match(src, /^export const BUILTIN_ENGINE = '20261205\.581d82ad727e';$/m);
+  assert.match(src, /^export const BUILTIN_ENGINE = '20261118\.4b211eb5e29a';$/m);
   // (scripts/build_web4.py is Quran Lab's own, never in the public copy: checked where it is)
   const pyUrl = new URL('../../scripts/build_web4.py', import.meta.url);
-  if (existsSync(pyUrl)) assert.match(readFileSync(pyUrl, 'utf8'), /^PRODUCTION_ENGINE = "20261205\.581d82ad727e"$/m);
+  if (existsSync(pyUrl)) assert.match(readFileSync(pyUrl, 'utf8'), /^PRODUCTION_ENGINE = "20261118\.4b211eb5e29a"$/m);
   const out = stampSource(src, ID);
   assert.match(out, new RegExp(`^export const BUILTIN_ENGINE = '${ID.replace('.', '\\.')}';$`, 'm'));
   const a = src.split('\n'), b = out.split('\n');
@@ -69,8 +69,8 @@ test('only a served build signed with the pinned key, naming the same id, with t
   await assert.rejects(verifyServedEngine('latest', good.opts), /not an engine id/);
 });
 
-// 4.1.0's production engine (dist/engine/<id>, the signed build as published; not in the repository): its index
-// verifies with Quran Lab's pinned production key and names the Core the release pins, 4.1.0-c4 from c8377a2
+// the 4.1.0-c4 engine (dist/engine/<id>, the signed build as uploaded, named by no bundle yet; not in the repository): its
+// index verifies with Quran Lab's pinned production key and names the Core 4.1.0-c4 from c8377a2
 const PROD_DIR = new URL('../../dist/engine/20261205.581d82ad727e/', import.meta.url);
 test('the pinned production engine verifies with the pinned key: 20261205.581d82ad727e, Core 4.1.0-c4 (c8377a2), every file its own hash', { skip: !existsSync(new URL('index.json', PROD_DIR)) && 'no copy of the production engine in dist/engine' }, async () => {
   const idx = await verifyEngineIndex(JSON.parse(readFileSync(new URL('index.json', PROD_DIR), 'utf8')), [QURANLAB_PUBLIC_KEY_HEX]);
