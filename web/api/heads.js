@@ -1,34 +1,46 @@
 // Heads and the decoded layer as the public API gives them (NAMING.md section 3): plain data made from the
 // engine's arrays. TajweedHeads holds the selected heads of a span of audio (a chunk, or a whole take);
 // the decoded layer is what the model heard, from log_probs and conf alone.
-import { HEAD_SPECS, VOCAB, BLANK } from '../tajweed/heads.js';
+//
+// Contract section 52 (MODEL_HEADS_52.md): the open model's heads are the twelve, then the build's own, as the frame
+// reads them from the Core. The selection and TajweedHeads take that list (`model`, `o.heads`); without it (the 3.x
+// path) they hold the twelve, with the words they always had.
+import { HEAD_SPECS, MODEL_HEADS, VOCAB, BLANK } from '../tajweed/heads.js';
 import { decodeFrames, topKOf, WORD_BOUNDARY, CTC_FRAME_MS } from '../tajweed/decode.js';
 import { invalid } from './errors.js';
 
-const SPEC = new Map(HEAD_SPECS.map((s) => [s.name, s]));
+const MODEL_SPEC = new Map(MODEL_HEADS.map((h) => [h.name, h]));
 /** The twelve head names, in the engine's order. */
 export const HEAD_NAMES = Object.freeze(HEAD_SPECS.map((s) => s.name));
 /** The heads a Session computes when the app names none. */
 export const DEFAULT_HEADS = Object.freeze(['log_probs', 'inter1_log_probs', 'timing_log_probs', 'gem', 'attr_qalqalah', 'conf']);
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
-/** The head selection of a Session: a list of names or 'all' -> names in the engine's order (log_probs always). */
-export function selectHeads(heads) {
+/** 52.6 item 3: the refusal of a name the open model does not have. */
+export const unknownHead = (name, names) => `unknown head ${JSON.stringify(name)}; this model's heads are ${names.join(', ')}`;
+const unknown = (name, model) => (model ? unknownHead(name, model.map((h) => h.name)) : `unknown head ${JSON.stringify(name)}; the heads are ${HEAD_NAMES.join(', ')}`);
+
+/**
+ * The head selection of a Session: a list of names or 'all' -> names in the model's order (log_probs always).
+ * `model`: the open model's heads (section 52); null for the twelve.
+ */
+export function selectHeads(heads, model = null) {
+  const names = model ? model.map((h) => h.name) : HEAD_NAMES;
   if (heads === undefined || heads === null) return [...DEFAULT_HEADS];
-  if (heads === 'all') return [...HEAD_NAMES];
+  if (heads === 'all') return [...names];
   if (!Array.isArray(heads)) throw invalid(`heads must be a list of head names or 'all'`);
-  for (const n of heads) if (!SPEC.has(n)) throw invalid(`unknown head ${JSON.stringify(n)}; the heads are ${HEAD_NAMES.join(', ')}`);
+  for (const n of heads) if (!names.includes(n)) throw invalid(unknown(n, model));
   const want = new Set(['log_probs', ...heads]);
-  return HEAD_NAMES.filter((n) => want.has(n));
+  return names.filter((n) => want.has(n));
 }
 
-function greedyOf(values, frames, frameMs) {
+function greedyOf(values, frames, frameMs, cols = VOCAB) {
   const out = [];
   let prev = BLANK, cur = null, best = -Infinity;
   for (let t = 0; t < frames; t++) {
-    const o = t * VOCAB;
+    const o = t * cols;
     let a = 0;
-    for (let i = 1; i < VOCAB; i++) if (values[o + i] > values[o + a]) a = i;
+    for (let i = 1; i < cols; i++) if (values[o + i] > values[o + a]) a = i;
     if (a !== prev) {
       cur = null;
       if (a !== BLANK) { cur = { id: a, firstMs: t * frameMs, peakMs: t * frameMs, lastMs: t * frameMs }; best = values[o + a]; out.push(cur); }
@@ -117,26 +129,27 @@ export class TajweedHeads {
    * @param {Record<string, Float32Array>} arrays  the heads by name
    * @param {number} n40  40 ms frames in the span
    * @param {string[]|null} names  the vocabulary's names by id
-   * @param {{topK?: number, isFinal?: boolean}} [o]
+   * @param {{topK?: number, isFinal?: boolean, heads?: object[]}} [o]  heads: the open model's (section 52), else the twelve
    */
   constructor(arrays, n40, names = null, o = {}) {
     this._a = arrays;
     this._n40 = n40;
     this._names = names;
     this._o = o;
+    this._model = o.heads || null;
+    this._spec = this._model ? new Map(this._model.map((h) => [h.name, h])) : MODEL_SPEC;
   }
 
-  /** Names of the heads it holds, in the engine's order. */
-  get names() { return HEAD_NAMES.filter((n) => this._a[n]); }
+  /** Names of the heads it holds, in the model's order. */
+  get names() { return [...this._spec.keys()].filter((n) => this._a[n]); }
 
   /** One raw head, or null when this take did not compute it. */
   get(name) {
-    const s = SPEC.get(name);
-    if (!s) throw invalid(`unknown head ${JSON.stringify(name)}; the heads are ${HEAD_NAMES.join(', ')}`);
+    const s = this._spec.get(name);
+    if (!s) throw invalid(unknown(name, this._model));
     const values = this._a[name];
     if (!values) return null;
-    const ctc = s.kind === 'log_softmax';
-    return { name, kind: ctc ? 'ctc' : 'attribute', frameMs: s.rate, frames: s.rate === 40 ? this._n40 : 2 * this._n40, classes: s.width, values };
+    return { name, kind: s.kind, frameMs: s.frameMs, frames: s.frameMs === 40 ? this._n40 : 2 * this._n40, classes: s.classes, values };
   }
 
   /** Greedy tokens of a CTC head (collapsed, blank removed) with the times of each token's first, best and last frame. */
@@ -144,7 +157,7 @@ export class TajweedHeads {
     const h = this.get(name);
     if (!h) throw invalid(`this take did not compute ${name}`);
     if (h.kind !== 'ctc') throw invalid(`${name} is not a CTC head`);
-    return greedyOf(h.values, h.frames, h.frameMs);
+    return greedyOf(h.values, h.frames, h.frameMs, h.classes);
   }
 
   /** The decoded layer of exactly these heads. */
@@ -154,10 +167,11 @@ export class TajweedHeads {
   }
 }
 
-/** Join the per-chunk arrays of a take into the take's arrays. */
+/** Join the per-chunk arrays of a take into the take's arrays: each head every chunk holds (the twelve, or a build's
+ * own as well). */
 export function joinArrays(chunks) {
   const out = {};
-  for (const n of HEAD_NAMES) {
+  for (const n of chunks.length ? Object.keys(chunks[0]) : []) {
     if (!chunks.length || chunks.some((c) => !c[n])) continue;
     const a = new Float32Array(chunks.reduce((k, c) => k + c[n].length, 0));
     let at = 0;

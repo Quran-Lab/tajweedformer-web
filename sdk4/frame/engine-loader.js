@@ -17,8 +17,10 @@ async function bytesOf(fetch, url) {
  * @param {object|null} o.config  the verified signed config
  * @param {Array<string|Uint8Array>} o.pinned  the pinned Ed25519 public keys
  * @param {string|null} o.builtIn  the engine id this frame was published with (used when the config names none)
+ * @param {string|null} o.good  the engine of this site's last good start (FRAME_UPDATES_48 48.4), tried after the
+ *   config's own two builds and before the built-in one
  */
-export async function loadEngine({ base, config, pinned, builtIn = null, fetch = globalThis.fetch.bind(globalThis), threads = 'auto',
+export async function loadEngine({ base, config, pinned, builtIn = null, good = null, fetch = globalThis.fetch.bind(globalThis), threads = 'auto',
   importModule = (url) => import(/* @vite-ignore */ url) }) {
   const isolated = !!globalThis.crossOriginIsolated;
   const cores = (globalThis.navigator && globalThis.navigator.hardwareConcurrency) || 1;
@@ -48,17 +50,20 @@ export async function loadEngine({ base, config, pinned, builtIn = null, fetch =
     if (variant === 'mt') globalThis.__qlPthreadUrl = url; // the threads' workers start from the checked glue too
     let factory;
     try { factory = (await importModule(url)).default; } catch (e) { throw fail('runtime_unsupported', 'compile', `engine ${id}: ${e.message}`); }
-    return { factory, wasm, id, variant, why: ch.why, core: idx.core };
+    // (48.1 item 4: the files this build was read from, which the frame cache keeps with a good start)
+    return { factory, wasm, id, variant, why: ch.why, core: idx.core, urls: [`${base}${id}/index.json`, `${base}${id}/${files.js.name}`, `${base}${id}/${files.wasm.name}`] };
   };
-  // the build named, then the config's previous build, then the build this frame was published with; every build
-  // that failed is named with its cause (`failures`), for the engine_load_failed issue the server's rollback reads
-  const order = [ch.id, ch.previous, builtIn].filter((x, i, a) => x && a.indexOf(x) === i);
+  // the build named, then the config's previous build, then the build of this site's last good start (48.4), then the
+  // build this frame was published with; every build that failed is named with its cause (`failures`), for the
+  // engine_load_failed issue the server's rollback reads and the fallback's update_failed report (48.5)
+  const goodId = typeof good === 'string' && /^\d{8}\.[0-9a-f]{12}$/.test(good) ? good : null;
+  const order = [ch.id, ch.previous, goodId, builtIn].filter((x, i, a) => x && a.indexOf(x) === i);
   const failures = [];
   let first = null;
   for (const id of order) {
     try {
       const r = await tryOne(id);
-      if (failures.length) r.why = id === ch.previous ? 'previous' : 'built-in';
+      if (failures.length) r.why = id === ch.previous ? 'previous' : id === goodId ? 'good' : 'built-in';
       r.failures = failures;
       return r;
     } catch (e) {

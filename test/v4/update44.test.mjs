@@ -70,7 +70,7 @@ test('44.3: no request at the app\'s open: b\'s trial runs at model() on its kep
   assert.equal(modelKeys(p.srv), before, 'no request');
   assert.deepEqual(seen.slice(0, 2), [['open', 'open', p.a.build], ['warm', 'warm']], 'the sentinel persisted before the open and before the warm chunk; the runtime still names a');
   assert.equal(p.kv.m.get('update.sentinel'), undefined, 'cleared after the close');
-  assert.equal(p.kv.m.get('files.current').build, p.b.build, 'the record, written and read back');
+  assert.equal(p.kv.m.get('files.current:apps-one').build, p.b.build, 'the record, written and read back');
   assert.ok(!(await c.o.files.list()).some((x) => buildOf(x.path) === p.a.build), 'a goes once b is current');
   assert.ok(await take(c) > 0);
   await c.close();
@@ -266,10 +266,10 @@ test('44.2.3: a current-build record that cannot be confirmed is not now: a open
   const p = await prepared();
   const c = await p.page();
   const wi = c.state.writeIf.bind(c.state);
-  c.state.writeIf = (k, v, w) => (k === 'files.current' ? Promise.resolve(false) : wi(k, v, w));
+  c.state.writeIf = (k, v, w) => (k.startsWith('files.current') ? Promise.resolve(false) : wi(k, v, w));
   const r = await c.openModel();
   assert.equal(r.build, p.a.build);
-  assert.equal(c.state.get('files.current').build, p.a.build);
+  assert.equal(c._current().build, p.a.build);
   assert.ok((await c.o.files.list()).some((x) => buildOf(x.path) === p.a.build && x.form === QLC.FORM_DEVICE), 'a stays');
   assert.equal(c._coreBuild, p.a.build);
   assert.ok(await take(c) > 0);
@@ -338,7 +338,7 @@ test('44.3, 44.5 item 6: a passed trial whose lease is no longer usable at the s
   assert.equal(c.lastTrial.expected, 'passed');
   assert.equal(r.build, p.a.build, 'the build in use opens');
   assert.equal(leasesOf(p.srv, p.b.build), before, 'no lease attempt for b at the open');
-  assert.equal(c.state.get('files.current').build, p.a.build, 'no record written');
+  assert.equal(c._current().build, p.a.build, 'no record written');
   assert.ok((await c.o.files.list()).some((x) => buildOf(x.path) === p.b.build && x.form === QLC.FORM_DEVICE), 'b stays installed for its switch');
   assert.ok(await take(c) > 0);
   await c.close();

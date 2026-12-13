@@ -174,6 +174,45 @@ connect-src https://web.quranlab.ai https://web2.quranlab.ai https://web-b.tajwe
 Nothing else of yours needs to change: the engine, the model download and the requests to Quran Lab run inside the
 frame, under Quran Lab's own headers.
 
+## Chrome extension (Manifest V3)
+
+Manifest V3 runs no remote script in an extension's own pages, so the loader cannot run there. Run it on an https page
+of your own, and embed that page in the extension: in an offscreen document to listen in the background, or in a page
+the extension shows.
+
+```js
+// the extension's service worker (the "offscreen" permission)
+await chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['USER_MEDIA'], justification: 'Listens to the recitation' });
+```
+
+```html
+<!-- offscreen.html: your page, which loads the loader and creates the Client -->
+<iframe src="https://app.example.org/recite.html" allow="microphone"></iframe>
+```
+
+- **Both origins on the key.** The browser shows Quran Lab's frame only when every page above it is on the key, the
+  extension's page included. List your page's origin and `chrome-extension://<the extension's id>` (32 letters a to
+  p, shown at `chrome://extensions`). The id must not change: publish the extension, or fix an unpacked one's id with
+  the manifest's `key`. The Chrome Web Store and Edge Add-ons give an extension two ids: list both. Without the
+  extension's origin, `create()` fails with `needs_connection` (stage `runtime`, reason `frame`) inside the extension
+  and works on the page alone.
+- **Your page is the site.** The frame names its parent, your page, as the site: the app on sdk.quranlab.ai, its
+  figures and the model's lease are your page's, as when it is opened on its own. The extension's origin only lets
+  the frame be shown inside the extension. An extension page cannot run the loader itself and embed the frame: the
+  frame starts only under an `http` or `https` page.
+- **`allow="microphone"` on every iframe** from the extension's page down to your page. Quran Lab's frame needs
+  none: the microphone is captured in your page.
+- **Ask for the microphone on a page the extension shows, first.** Inside the extension the permission is the
+  extension's, not your page's, and an offscreen document cannot show the prompt: there `getUserMedia()` fails with
+  `NotAllowedError` until the learner has allowed the microphone once on a visible extension page (its options page,
+  or a tab it opens, that calls `getUserMedia()`). From then on the offscreen document's iframe gets it with no
+  prompt. A permission your page got when it was opened on its own does not count inside the extension.
+- **Offline.** The frame cache works inside the extension (in Chromium, also with third-party cookies blocked), so
+  after one online start the frame and the kept lease open with no network, provided your page itself loads offline
+  (its own service worker keeps the page and the loader). Without that, every start needs a connection.
+
+`scripts/browser-web4-extension.mjs` runs this in Playwright's Chromium with an unpacked extension.
+
 ## How it works
 
 1. `create()` adds a hidden iframe, Quran Lab's frame `https://web.quranlab.ai/4/frame/<your key>`. Quran Lab's server
@@ -187,11 +226,23 @@ frame, under Quran Lab's own headers.
    verifies the engine build named for your site, and asks for a lease, the permission to open the model here: it
    passes an invisible bot check on Quran Lab's hostname. A learner never sees a check or a box, and is never refused
    when the check gives no clear answer; only a check made for another site is refused.
-4. **The first visit needs a connection; after that it works offline.** The lease is kept across page loads in the
-   frame's storage for your site: the keys as non-extractable WebCrypto keys, the Core's state sealed under another
-   non-extractable key. A reload opens the model with no request to Quran Lab, also offline, and while the device is
-   online the SDK keeps itself up to date in the background. Another site, or a refusal from Quran Lab, makes it ask
-   again.
+4. **The first visit needs a connection; after that it starts offline too.** The lease is kept across page loads in
+   the frame's storage for your site: the keys as non-extractable WebCrypto keys, the Core's state sealed under another
+   non-extractable key. The frame keeps its own page and files in the browser as well (a service worker on Quran Lab's
+   origin, kept for your site only), so a page that starts with no network at all opens the frame, the lease and the
+   model from the device, with no request to Quran Lab. Online, the frame always loads fresh from Quran Lab, and the
+   SDK keeps itself up to date in the background. Another site, or a refusal from Quran Lab, makes it ask again.
+   - **Your page has to load offline too.** An app that works offline already keeps its own files with its own service
+     worker; keep the Quran Lab loader your page loads with them (`/4/loader.js`, or the pinned `loader@<app id>.js`).
+   - **Browsers.** Tested offline in Chrome, Edge and Firefox: the page starts, the model opens and a take runs with no
+     network. Safari keeps the frame's service worker for your site too, and removes everything a site stored (the
+     model's files included) when the site has not been visited for 7 days; the next start then needs a connection.
+     Where third-party cookies are blocked (a setting in Chrome and Edge, and every incognito or private window), the
+     browser refuses the frame its service worker: the model is still kept, but each start there needs a connection,
+     as the first one does.
+   - **An update that does not start is never used.** If a new release of the frame does not start in a learner's
+     browser, the SDK goes back to the release that last worked there, online or offline, tells Quran Lab, and stays
+     on it until Quran Lab ships another. Releases also reach sites in stages, so a bad one is stopped early.
 5. The model's files arrive encrypted, are checked against the signed manifest, and the Core converts each once
    into its device form; only ciphertext is stored (the origin private file system of the frame, partitioned by
    your site: each site downloads the model once). A download that stalls or breaks goes on from the bytes it has,
@@ -358,6 +409,7 @@ python scripts/build_web4.py engine --core <quranlab-core at c8377a2 (Core 4.1.0
 python scripts/build_web4.py hosted            # dist/hosted/4: loader, frame, Worker, build.json (SRI)
 QL_CONTRACT=<quranlab-contract at bee56c8>/sdk_4.0.0 QL_TEST_BUILD=<protected test build sdk/v4.0> npm test && npm run test:3x
 python scripts/build_web4.py hosted --test && QL_TEST_BUILD=... node scripts/browser-web4.mjs
+QL_TEST_BUILD=... [QL_BACKEND=<quranlab-backend>] node scripts/browser-web4-extension.mjs   # the SDK in an MV3 extension
 QL_TEST_BUILD=... node scripts/bench-web4.mjs <clip.f32>
 ```
 

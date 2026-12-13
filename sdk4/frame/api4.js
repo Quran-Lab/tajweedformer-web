@@ -8,13 +8,14 @@
 //     is kept with the lease (lease-store.js): a stored certificate that still has more than 10 minutes is kept over
 //     the `att none` one a new attest answers, so a page load within a Turnstile pass's life needs no new pass;
 //   - GET /v1/attest/challenge and POST /v1/model-key (18.4.4 to 18.4.10).
-import { QuranLab, PlatformError, acceptToken, acceptChallenge } from '../../web/platform/client.js';
+import { QuranLab, PlatformError, acceptToken, acceptChallenge, MODEL_REFUSED_KEY } from '../../web/platform/client.js';
 import { b64u } from '../shared/bytes.js';
+import { keyIdOf, storedOwner } from '../shared/key-builds.js';
 import { Telemetry4 } from './telemetry4.js';
 import { productOf } from '../../web/platform/telemetry.js';
 import { certField } from './lease-store.js';
 
-export const SDK_VERSION_4 = '4.1.0';
+export const SDK_VERSION_4 = '4.1.2';
 
 // 40.5 cert_format: two base64url parts, the first the certificate's text with its install hash and exp (18.4.3)
 function certFormat(c) {
@@ -25,6 +26,26 @@ function certFormat(c) {
   return typeof install === 'string' && /^[0-9a-f]{64}$/.test(install) && typeof exp === 'string' && /^\d{1,12}$/.test(exp);
 }
 export const API_VERSION = 4;
+
+/**
+ * Section 50 (KEY_BUILDS_50.md 50.2 item 2, 4.1.2): a state view in which the records `keys` (the signed config, the
+ * remembered refusal) are a key's: each is written with `tag`, the key it was asked under, and read only when it is this
+ * Client's (storedOwner). One written before 4.1.2 names no key; the web keeps no app token, so it is this Client's.
+ * A clear never removes another key's record. No tag (a key of no form, outside the Controller): the records as before.
+ */
+function ownedBy(state, keys, tag) {
+  if (!tag) return state;
+  const own = (v) => !v || typeof v !== 'object' || storedOwner(tag, typeof v.key === 'string' ? v.key : null)[1];
+  return {
+    get: (k) => { const v = state.get(k); return keys.includes(k) && !own(v) ? null : v; },
+    set: (k, v) => {
+      if (!keys.includes(k)) return state.set(k, v);
+      if (v === null || v === undefined) { if (own(state.get(k))) state.set(k, null); return undefined; }
+      return state.set(k, { ...v, key: tag });
+    },
+    flush: () => state.flush(),
+  };
+}
 
 /** A state view that keeps some keys in memory only (the token: per page session in 4.0). */
 function sessionOnly(state, keys) {
@@ -54,7 +75,8 @@ export function boundedFetch(f, ms = API_TIMEOUT_MS) {
 
 export class QuranLab4 extends QuranLab {
   /**
-   * @param {object} o  QuranLab's options, plus: site (the verified site origin), keys (InstallKeys), fetch;
+   * @param {object} o  QuranLab's options, plus: site (the verified site origin), keys (InstallKeys), fetch; keyTag (the
+   *   tag of the key's own stored state, section 50: key-builds.js keyTagOf; default the key id);
    *   desktop: { platform ('windows' | 'macos' | 'linux'), appId } for the Node path (sdk4/node): a desktop key's app,
    *   no x-qlab-site, the app id as the bundle id, the desktop platform in attest and lease bodies.
    */
@@ -70,7 +92,7 @@ export class QuranLab4 extends QuranLab {
     // PLATFORM_CLIENT 3 and 5 (web 4.0.5): the Node path names its package, `web`, on the config and register requests;
     // the frame's (a browser) names none
     // 28.12 (4.0.5): the health probe goes through the raw fetch: no x-qlab-site, so a browser sends it with no preflight
-    super({ ...rest, fetch, probeFetch: raw, bundleId: desktop ? desktop.appId : site, platform, state: sessionOnly(o.state, ['token']), package: desktop ? 'web' : null,
+    super({ ...rest, fetch, probeFetch: raw, bundleId: desktop ? desktop.appId : site, platform, state: sessionOnly(ownedBy(o.state, ['config', MODEL_REFUSED_KEY], o.keyTag || keyIdOf(o.key)), ['token']), package: desktop ? 'web' : null,
       apiTimeoutMs: Number.isFinite(o.apiTimeoutMs) ? o.apiTimeoutMs : API_TIMEOUT_MS, lifecycle: { document: null, window: null } });
     this.analyticsOn = true;
     this.site = site;

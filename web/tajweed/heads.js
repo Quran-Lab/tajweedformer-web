@@ -21,6 +21,16 @@ export const HEAD_SPECS = Object.freeze([
   { name: 'conf', key: 'conf', width: 1, rate: 20, kind: 'logit', what: 'the frame label is truthful' },
 ]);
 
+/**
+ * The twelve as model heads: heads 0 to 11 of every model, and all of a
+ * model whose manifest declares none or whose Core has no head calls. A build's own heads come after them, from the
+ * Core (sdk4/frame/core.js modelHeads).
+ */
+export const MODEL_HEADS = Object.freeze(HEAD_SPECS.map((s) => Object.freeze({
+  name: s.name, kind: s.kind === 'log_softmax' ? 'ctc' : 'attribute', frameMs: s.rate, classes: s.width,
+  classNames: s.classes ? Object.freeze([...s.classes]) : null,
+})));
+
 export const VOCAB = 38;
 export const BLANK = 0;
 

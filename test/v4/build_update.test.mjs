@@ -99,7 +99,7 @@ for (const [name, B, why] of [['another key', () => dirB, skipKey], ['the same k
     assert.ok(await take(two) > 0);
     assert.deepEqual(await buildsIn(files), [b.build], 'the build no longer named is dropped once the new one is current');
     assert.equal(two.state.get(`manifest:${a.build}`), null);
-    assert.deepEqual(two.state.get('files.current').build, b.build);
+    assert.deepEqual(two._current().build, b.build);
     await two.close();
     // a third page opens b with nothing to download and no repair
     const three = await session(srv, { files, kv });

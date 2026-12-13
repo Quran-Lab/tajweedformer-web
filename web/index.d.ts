@@ -1,4 +1,4 @@
-// Type definitions for @quran-lab/tajweedformer 4.1.0 (web API 4): the whole public surface, and nothing else.
+// Type definitions for @quran-lab/tajweedformer 4.1.2 (web API 4): the whole public surface, and nothing else.
 // The package is a thin wrapper that loads Quran Lab's hosted loader; the same names are on globalThis.QuranLab.
 // Five concepts: Client, Model, Session, Heads, Backend. Call order: Client, model, listen, read.
 
@@ -314,7 +314,7 @@ export interface TajweedSessionOptions {
   context?: string;
   /** For pushed audio only (default 16000); listen sets it from the microphone or the clip. */
   sampleRate?: number;
-  /** Head names, or 'all'. Default: log_probs, inter1_log_probs, timing_log_probs, gem, attr_qalqalah, conf. */
+  /** Names of model.heads, or 'all' (every head of the model). Default: log_probs, inter1_log_probs, timing_log_probs, gem, attr_qalqalah, conf. A name the model does not have is invalid_argument. */
   heads?: string[] | 'all';
   backend?: 'auto' | 'cpu';
   /** Rank this many tokens in every decoded frame (default 0). */
@@ -325,6 +325,18 @@ export interface TajweedSessionOptions {
   pace?: 'realTime' | 'fast';
   onChunk?: (chunk: TajweedChunk) => void;
   onEvent?: (event: TajweedEvent) => void;
+}
+
+/** One head of the model: the twelve every model has, then any the build adds (its signed manifest declares them). */
+export interface TajweedModelHead {
+  readonly name: string;
+  readonly kind: 'ctc' | 'attribute';
+  /** 40 or 20. */
+  readonly frameMs: number;
+  /** Values per frame: the token count for a ctc head. */
+  readonly classes: number;
+  /** An attribute head's class names, in value order; null for a ctc head (the names are tokens) and for one the build leaves unnamed. */
+  readonly classNames: readonly string[] | null;
 }
 
 /** One verified model build on this device, from `client.model()`. Holds the engine (in a Worker in browsers). */
@@ -338,6 +350,8 @@ export declare class TajweedModel {
   readonly defaultContext: string;
   chunkMs(context?: string): number;
   readonly tokens: TajweedTokens;
+  /** The heads a Session can compute, in the model's order: the twelve, then the build's own. */
+  readonly heads: readonly TajweedModelHead[];
   /** The model's signed calibration; null only for a build that has none. */
   readonly calibration: TajweedCalibration | null;
   /** The reference data: the expected units of each ayah, and from 4.1.0 its words, forms and madd entries from the reference pack; null only when the config names no pack for the model and the build has no table of its own. */

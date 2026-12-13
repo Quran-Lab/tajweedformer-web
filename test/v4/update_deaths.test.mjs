@@ -44,7 +44,7 @@ test('a switch record whose write never ends holds model() no longer than its bo
   const c = await p.page({ switchWaitMs: 300, leaseSaveWaitMs: 300 });
   let land = null;
   const writeIf = p.kv.writeIf.bind(p.kv);
-  p.kv.writeIf = (k, ...a) => (k === 'files.current' ? new Promise((r) => { land = () => r(writeIf(k, ...a)); }) : writeIf(k, ...a));
+  p.kv.writeIf = (k, ...a) => (k.startsWith('files.current') ? new Promise((r) => { land = () => r(writeIf(k, ...a)); }) : writeIf(k, ...a));
   const r = await Promise.race([c.openModel().then((x) => x.build, (x) => x.code), wait(8000).then(() => 'waiting')]);
   assert.equal(r, p.a.build, 'a opens');
   assert.equal((c.state.get('update.hold') || {}).build, p.b.build, 'not now with the hold');
@@ -53,7 +53,7 @@ test('a switch record whose write never ends holds model() no longer than its bo
   await wait(100);
   await c.state.flush();
   await c.state.idle();
-  assert.equal(p.kv.m.get('files.current').build, p.a.build, 'rolled back: a is the build in use');
+  assert.equal(p.kv.m.get('files.current:apps-one').build, p.a.build, 'rolled back: a is the build in use');
   await c.close();
 });
 

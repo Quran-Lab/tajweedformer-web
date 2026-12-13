@@ -119,7 +119,7 @@ test('a switch record whose write is slower than the save bound is waited for un
   const p = await prepared();
   const c = await p.page({ leaseSaveWaitMs: 300 });
   const writeIf = p.kv.writeIf.bind(p.kv);
-  p.kv.writeIf = (k, ...a) => (k === 'files.current' ? wait(800) : Promise.resolve()).then(() => writeIf(k, ...a));
+  p.kv.writeIf = (k, ...a) => (k.startsWith('files.current') ? wait(800) : Promise.resolve()).then(() => writeIf(k, ...a));
   const r = await c.openModel();
   p.kv.writeIf = writeIf;
   assert.equal(r.build, p.b.build, 'b, its record written');

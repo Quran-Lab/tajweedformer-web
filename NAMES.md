@@ -11,7 +11,7 @@ Every public type and function, and nothing else. The names are the four SDKs';
 | Name | Where | What |
 |---|---|---|
 | `QuranLab.api` | loader | `4` |
-| `QuranLab.version` | loader | `"4.1.0"` (the loader's version; the engine's is in `diagnose().sdk.engine`) |
+| `QuranLab.version` | loader | `"4.1.2"` (the loader's version; the engine's is in `diagnose().sdk.engine`) |
 | `QuranLab.v4` | loader | the same object, by API number |
 | `LOADER_URL` | npm | `"https://web.quranlab.ai/4/loader.js"` |
 | `API` | npm | `4` |
@@ -22,7 +22,7 @@ Every public type and function, and nothing else. The names are the four SDKs';
 | Class | Members |
 |---|---|
 | `TajweedClient` | `static create(options)`, `model(version?)`, `prefetch({ onProgress?, version? })`, `storage()`, `removeModels()`, `diagnose()`, `sharing`, `analytics`, `pin`, `background()`, `foreground()`, `close()` |
-| `TajweedModel` | `id`, `version`, `build`, `contexts`, `defaultContext`, `chunkMs(context?)`, `tokens`, `calibration`, `reference`, `sampleClips`, `backend`, `listen(options?)`, `session(options?)`, `close()` |
+| `TajweedModel` | `id`, `version`, `build`, `contexts`, `defaultContext`, `chunkMs(context?)`, `tokens`, `heads`, `calibration`, `reference`, `sampleClips`, `backend`, `listen(options?)`, `session(options?)`, `close()` |
 | `TajweedSession` | `push(samples)`, `chunks`, `events`, `finish()`, `cancel()`, `backend`, `reportRecited(surah, ayahFrom, ayahTo, { outcome?, perAyah? }?)` |
 | `TajweedHeads` | `names`, `get(name)`, `greedy(name?)`, `decoded()` |
 | `TajweedError` | `code`, `message`, `fix`, `docs` (the catalogue's 26 codes), `errorCause` (4.0.2) |
@@ -40,6 +40,7 @@ Every public type and function, and nothing else. The names are the four SDKs';
 | `model.tokens` (`TajweedTokens`) | `count`, `blank`, `wordBar`, `name(id)`, `id(name)` |
 | `model.calibration` (`TajweedCalibration`) | `format`, `sha256`, `text`, `json`, `contexts`, `classes`, `presets`, `context(name)`, `threshold(context, cls, preset)` |
 | `model.sampleClips[i]` (`TajweedClip`) | `name`, `kind`, `durationMs` |
+| `model.heads[i]` (`TajweedModelHead`) | `name`, `kind`, `frameMs`, `classes`, `classNames`: the twelve, then the build's own heads |
 | `model.reference` (`TajweedReference`) | `isDownloaded`, `fetch()`, `units(surah, ayah)`; 4.1.0: `words(surah, ayah)`, `crossAyah(surah, ayah)`, `names()` |
 
 ## Custom elements (defined by the loader's sharing chunk when a Client starts)

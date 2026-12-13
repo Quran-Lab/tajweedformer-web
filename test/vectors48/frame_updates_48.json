@@ -1,0 +1,2172 @@
+{
+ "format": "quranlab-contract.frame_updates_48/1",
+ "note": "Made by tools/frame48.py. Key ids are made-up strings of the key format; nothing here is a secret.",
+ "app_bucket": [
+  {
+   "key_id": "kn37zf536noq",
+   "bucket": 56
+  },
+  {
+   "key_id": "k1",
+   "bucket": 34
+  },
+  {
+   "key_id": "abc",
+   "bucket": 63
+  },
+  {
+   "key_id": "site-one",
+   "bucket": 18
+  },
+  {
+   "key_id": "z9z9z9z9z9z9",
+   "bucket": 3
+  },
+  {
+   "key_id": "prompter-app",
+   "bucket": 89
+  },
+  {
+   "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "bucket": 37
+  },
+  {
+   "key_id": "m0",
+   "bucket": 99
+  },
+  {
+   "key_id": "key0188",
+   "bucket": 0
+  },
+  {
+   "key_id": "key0277",
+   "bucket": 0
+  },
+  {
+   "key_id": "key0000",
+   "bucket": 21
+  },
+  {
+   "key_id": "key0001",
+   "bucket": 92
+  }
+ ],
+ "frame_app": [
+  {
+   "name": "stage 100: current",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "kn37zf536noq",
+   "app": null,
+   "bucket": 56,
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "before 48: current",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "k1",
+   "app": null,
+   "bucket": 34,
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "stage 1, inside",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 1,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "key0188",
+   "app": null,
+   "bucket": 0,
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "stage 1, outside",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 1,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "key0000",
+   "app": null,
+   "bucket": 21,
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "stage 10, inside",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "key0014",
+   "app": null,
+   "bucket": 5,
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "stage 10, outside",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "key0000",
+   "app": null,
+   "bucket": 21,
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "rolled back: previous for every key",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [
+    "a1b2c3d4e5f6"
+   ],
+   "key_id": "key0014",
+   "app": null,
+   "bucket": 5,
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "rolled back, no previous: current",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [
+    "a1b2c3d4e5f6"
+   ],
+   "key_id": "abc",
+   "app": null,
+   "bucket": 63,
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "withdrawn current: previous",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ],
+    "withdrawn": [
+     "a1b2c3d4e5f6"
+    ]
+   },
+   "rolled": [],
+   "key_id": "key0014",
+   "app": null,
+   "bucket": 5,
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "withdrawn current, no previous: refused",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ],
+    "withdrawn": [
+     "a1b2c3d4e5f6"
+    ]
+   },
+   "rolled": [],
+   "key_id": "abc",
+   "app": null,
+   "bucket": 63,
+   "answer": "refused"
+  },
+  {
+   "name": "app= previous",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "site-one",
+   "app": "0f1e2d3c4b5a",
+   "bucket": 18,
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "app= in history",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "site-one",
+   "app": "c0ffee000001",
+   "bucket": 18,
+   "answer": "c0ffee000001"
+  },
+  {
+   "name": "app= current",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "site-one",
+   "app": "a1b2c3d4e5f6",
+   "bucket": 18,
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "app= rolled back is served",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [
+    "a1b2c3d4e5f6"
+   ],
+   "key_id": "site-one",
+   "app": "a1b2c3d4e5f6",
+   "bucket": 18,
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "app= withdrawn",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ],
+    "withdrawn": [
+     "c0ffee000001"
+    ]
+   },
+   "rolled": [],
+   "key_id": "site-one",
+   "app": "c0ffee000001",
+   "bucket": 18,
+   "answer": "refused"
+  },
+  {
+   "name": "app= not published",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "site-one",
+   "app": "deadbeef0042",
+   "bucket": 18,
+   "answer": "refused"
+  },
+  {
+   "name": "app= not an app id",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "site-one",
+   "app": "A1B2C3D4E5F6",
+   "bucket": 18,
+   "answer": "refused"
+  },
+  {
+   "name": "app= short",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "key_id": "site-one",
+   "app": "a1b2",
+   "bucket": 18,
+   "answer": "refused"
+  }
+ ],
+ "loader_app": [
+  {
+   "name": "stage 100",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "stage 1: previous's loader",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 1,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "stage 10",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "before 48",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [],
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "rolled back at 100",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [
+    "a1b2c3d4e5f6"
+   ],
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "withdrawn current",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ],
+    "withdrawn": [
+     "a1b2c3d4e5f6"
+    ]
+   },
+   "rolled": [],
+   "answer": "0f1e2d3c4b5a"
+  },
+  {
+   "name": "staged, no previous",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ],
+    "stage": 10
+   },
+   "rolled": [],
+   "answer": "a1b2c3d4e5f6"
+  },
+  {
+   "name": "previous rolled back too",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rolled": [
+    "0f1e2d3c4b5a"
+   ],
+   "answer": "a1b2c3d4e5f6"
+  }
+ ],
+ "codes": [
+  {
+   "code": "app:a1b2c3d4e5f6:hello:0f1e2d3c4b5a",
+   "length": 35,
+   "parsed": {
+    "family": "app",
+    "failed": "a1b2c3d4e5f6",
+    "cause": "hello",
+    "to": "0f1e2d3c4b5a"
+   }
+  },
+  {
+   "code": "app:unknown:hello:0f1e2d3c4b5a",
+   "length": 30,
+   "parsed": {
+    "family": "app",
+    "failed": "unknown",
+    "cause": "hello",
+    "to": "0f1e2d3c4b5a"
+   }
+  },
+  {
+   "code": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+   "length": 34,
+   "parsed": {
+    "family": "app",
+    "failed": "a1b2c3d4e5f6",
+    "cause": "init",
+    "to": "0f1e2d3c4b5a"
+   }
+  },
+  {
+   "code": "app:a1b2c3d4e5f6:open:0f1e2d3c4b5a",
+   "length": 34,
+   "parsed": {
+    "family": "app",
+    "failed": "a1b2c3d4e5f6",
+    "cause": "open",
+    "to": "0f1e2d3c4b5a"
+   }
+  },
+  {
+   "code": "app:a1b2c3d4e5f6:cache:0f1e2d3c4b5a",
+   "length": 35,
+   "parsed": {
+    "family": "app",
+    "failed": "a1b2c3d4e5f6",
+    "cause": "cache",
+    "to": "0f1e2d3c4b5a"
+   }
+  },
+  {
+   "code": "app:a1b2c3d4e5f6:boot:0f1e2d3c4b5a",
+   "length": 34,
+   "parsed": null
+  },
+  {
+   "code": "app:a1b2c3d4e5f6:init:a1b2c3d4e5f6",
+   "length": 34,
+   "parsed": null
+  },
+  {
+   "code": "app:A1B2C3D4E5F6:init:0f1e2d3c4b5a",
+   "length": 34,
+   "parsed": null
+  },
+  {
+   "code": "app:a1b2c3d4e5f6:init:unknown",
+   "length": 29,
+   "parsed": null
+  },
+  {
+   "code": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+   "length": 56,
+   "parsed": {
+    "family": "engine",
+    "failed": "20261210.0123456789ab",
+    "cause": "fetch",
+    "to": "20261118.4b211eb5e29a"
+   }
+  },
+  {
+   "code": "engine:20261210.0123456789ab:compile:20261118.4b211eb5e29a",
+   "length": 58,
+   "parsed": {
+    "family": "engine",
+    "failed": "20261210.0123456789ab",
+    "cause": "compile",
+    "to": "20261118.4b211eb5e29a"
+   }
+  },
+  {
+   "code": "engine:20261210.0123456789ab:cache:20261118.4b211eb5e29a",
+   "length": 56,
+   "parsed": {
+    "family": "engine",
+    "failed": "20261210.0123456789ab",
+    "cause": "cache",
+    "to": "20261118.4b211eb5e29a"
+   }
+  },
+  {
+   "code": "engine:20261210.0123456789ab:memory:20261118.4b211eb5e29a",
+   "length": 57,
+   "parsed": null
+  },
+  {
+   "code": "engine:unknown:fetch:20261118.4b211eb5e29a",
+   "length": 42,
+   "parsed": null
+  },
+  {
+   "code": "engine:20261118.4b211eb5e29a:fetch:20261118.4b211eb5e29a",
+   "length": 56,
+   "parsed": null
+  },
+  {
+   "code": "engine_load_failed:20261210.0123456789ab:fetch",
+   "length": 46,
+   "parsed": null
+  },
+  {
+   "code": "trial:open:file:14",
+   "length": 18,
+   "parsed": null
+  }
+ ],
+ "loader_state": [
+  {
+   "name": "bad within 24 h, good is another: decline",
+   "state": {
+    "v": 1,
+    "good": {
+     "app": "0f1e2d3c4b5a",
+     "at": 1796996400000
+    },
+    "bad": {
+     "a1b2c3d4e5f6": {
+      "at": 1796996400000,
+      "cause": "init"
+     }
+    }
+   },
+   "hello_app": "a1b2c3d4e5f6",
+   "now": 1797000000000,
+   "answer": "decline"
+  },
+  {
+   "name": "bad 25 h ago: accept",
+   "state": {
+    "v": 1,
+    "good": {
+     "app": "0f1e2d3c4b5a",
+     "at": 1796996400000
+    },
+    "bad": {
+     "a1b2c3d4e5f6": {
+      "at": 1796996400000,
+      "cause": "init"
+     }
+    }
+   },
+   "hello_app": "a1b2c3d4e5f6",
+   "now": 1797086400000,
+   "answer": "accept"
+  },
+  {
+   "name": "the good app: accept",
+   "state": {
+    "v": 1,
+    "good": {
+     "app": "0f1e2d3c4b5a",
+     "at": 1796996400000
+    },
+    "bad": {
+     "a1b2c3d4e5f6": {
+      "at": 1796996400000,
+      "cause": "init"
+     }
+    }
+   },
+   "hello_app": "0f1e2d3c4b5a",
+   "now": 1797000000000,
+   "answer": "accept"
+  },
+  {
+   "name": "an app never seen: accept",
+   "state": {
+    "v": 1,
+    "good": {
+     "app": "0f1e2d3c4b5a",
+     "at": 1796996400000
+    },
+    "bad": {
+     "a1b2c3d4e5f6": {
+      "at": 1796996400000,
+      "cause": "init"
+     }
+    }
+   },
+   "hello_app": "c0ffee000001",
+   "now": 1797000000000,
+   "answer": "accept"
+  },
+  {
+   "name": "an older frame (no app): accept",
+   "state": {
+    "v": 1,
+    "good": {
+     "app": "0f1e2d3c4b5a",
+     "at": 1796996400000
+    },
+    "bad": {
+     "a1b2c3d4e5f6": {
+      "at": 1796996400000,
+      "cause": "init"
+     }
+    }
+   },
+   "hello_app": null,
+   "now": 1797000000000,
+   "answer": "accept"
+  },
+  {
+   "name": "bad but no good: accept",
+   "state": {
+    "v": 1,
+    "good": null,
+    "bad": {
+     "a1b2c3d4e5f6": {
+      "at": 1796996400000,
+      "cause": "init"
+     }
+    }
+   },
+   "hello_app": "a1b2c3d4e5f6",
+   "now": 1797000000000,
+   "answer": "accept"
+  },
+  {
+   "name": "bad and good the same app: accept",
+   "state": {
+    "v": 1,
+    "good": {
+     "app": "a1b2c3d4e5f6",
+     "at": 1797000000000
+    },
+    "bad": {
+     "a1b2c3d4e5f6": {
+      "at": 1796996400000,
+      "cause": "init"
+     }
+    }
+   },
+   "hello_app": "a1b2c3d4e5f6",
+   "now": 1797000000000,
+   "answer": "accept"
+  }
+ ],
+ "rollback": [
+  {
+   "name": "10 %: 3 sites inside fail, previous none: roll",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-key0014",
+     "key": "key0014",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-key0017",
+     "key": "key0017",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site02-key0028",
+     "key": "key0028",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": true,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "sites": 3,
+    "previous_sites": 0,
+    "causes": {
+     "init": 3
+    }
+   }
+  },
+  {
+   "name": "10 %: 2 sites: below",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-key0014",
+     "key": "key0014",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-key0017",
+     "key": "key0017",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": false,
+    "why": "below_sites",
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "sites": 2,
+    "previous_sites": 0,
+    "causes": {
+     "init": 2
+    }
+   }
+  },
+  {
+   "name": "10 %: unknown failures inside count for current",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:unknown:hello:0f1e2d3c4b5a",
+     "app": "site00-key0014",
+     "key": "key0014",
+     "n": 1
+    },
+    {
+     "detail": "app:unknown:hello:0f1e2d3c4b5a",
+     "app": "site01-key0017",
+     "key": "key0017",
+     "n": 1
+    },
+    {
+     "detail": "app:unknown:hello:0f1e2d3c4b5a",
+     "app": "site02-key0028",
+     "key": "key0028",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": true,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "sites": 3,
+    "previous_sites": 0,
+    "causes": {
+     "hello": 3
+    }
+   }
+  },
+  {
+   "name": "10 %: unknown failures outside count for previous",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:unknown:hello:0f1e2d3c4b5a",
+     "app": "site00-key0000",
+     "key": "key0000",
+     "n": 1
+    },
+    {
+     "detail": "app:unknown:hello:0f1e2d3c4b5a",
+     "app": "site01-key0001",
+     "key": "key0001",
+     "n": 1
+    },
+    {
+     "detail": "app:unknown:hello:0f1e2d3c4b5a",
+     "app": "site02-key0002",
+     "key": "key0002",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": false,
+    "why": "below_sites",
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "sites": 0,
+    "previous_sites": 3,
+    "causes": {}
+   }
+  },
+  {
+   "name": "10 %: previous fails as much per share: as_previous",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-key0014",
+     "key": "key0014",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-key0017",
+     "key": "key0017",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site02-key0028",
+     "key": "key0028",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o0",
+     "key": "key0000",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o1",
+     "key": "key0001",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o2",
+     "key": "key0002",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o3",
+     "key": "key0003",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o4",
+     "key": "key0004",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o5",
+     "key": "key0005",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o6",
+     "key": "key0006",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o7",
+     "key": "key0007",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o8",
+     "key": "key0008",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o9",
+     "key": "key0009",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o10",
+     "key": "key0010",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o11",
+     "key": "key0011",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o12",
+     "key": "key0012",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o13",
+     "key": "key0013",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o14",
+     "key": "key0015",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o15",
+     "key": "key0016",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o16",
+     "key": "key0018",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o17",
+     "key": "key0019",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o18",
+     "key": "key0020",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o19",
+     "key": "key0021",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o20",
+     "key": "key0022",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o21",
+     "key": "key0023",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o22",
+     "key": "key0024",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o23",
+     "key": "key0025",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o24",
+     "key": "key0026",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o25",
+     "key": "key0027",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o26",
+     "key": "key0029",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o27",
+     "key": "key0030",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o28",
+     "key": "key0031",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o29",
+     "key": "key0032",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o30",
+     "key": "key0033",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o31",
+     "key": "key0035",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o32",
+     "key": "key0036",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o33",
+     "key": "key0037",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o34",
+     "key": "key0038",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o35",
+     "key": "key0039",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o36",
+     "key": "key0040",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o37",
+     "key": "key0041",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o38",
+     "key": "key0042",
+     "n": 1
+    },
+    {
+     "detail": "app:0f1e2d3c4b5a:init:c0ffee000001",
+     "app": "o39",
+     "key": "key0044",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": false,
+    "why": "as_previous",
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "sites": 3,
+    "previous_sites": 40,
+    "causes": {
+     "init": 3
+    }
+   }
+  },
+  {
+   "name": "100 %: 5 sites: roll",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-kn37zf536noq",
+     "key": "kn37zf536noq",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-k1",
+     "key": "k1",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site02-abc",
+     "key": "abc",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site03-site-one",
+     "key": "site-one",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site04-z9z9z9z9z9z9",
+     "key": "z9z9z9z9z9z9",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": true,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "sites": 5,
+    "previous_sites": 0,
+    "causes": {
+     "init": 5
+    }
+   }
+  },
+  {
+   "name": "100 %: 4 sites: below",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-kn37zf536noq",
+     "key": "kn37zf536noq",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-k1",
+     "key": "k1",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site02-abc",
+     "key": "abc",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site03-site-one",
+     "key": "site-one",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": false,
+    "why": "below_sites",
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "sites": 4,
+    "previous_sites": 0,
+    "causes": {
+     "init": 4
+    }
+   }
+  },
+  {
+   "name": "one site many reports never rolls",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 1,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "one-site",
+     "key": "key0188",
+     "n": 50
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "one-site",
+     "key": "key0188",
+     "n": 50
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "one-site",
+     "key": "key0188",
+     "n": 50
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": false,
+    "why": "below_sites",
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 1,
+    "sites": 1,
+    "previous_sites": 0,
+    "causes": {
+     "init": 1
+    }
+   }
+  },
+  {
+   "name": "1 %: 2 sites: roll",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 1,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-key0188",
+     "key": "key0188",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-key0277",
+     "key": "key0277",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": true,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 1,
+    "sites": 2,
+    "previous_sites": 0,
+    "causes": {
+     "init": 2
+    }
+   }
+  },
+  {
+   "name": "owner threshold 4 at 10 %",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-key0014",
+     "key": "key0014",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-key0017",
+     "key": "key0017",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site02-key0028",
+     "key": "key0028",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": {
+    "app_rollback": {
+     "sites": {
+      "10": 4
+     }
+    }
+   },
+   "decision": {
+    "roll": false,
+    "why": "below_sites",
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "sites": 3,
+    "previous_sites": 0,
+    "causes": {
+     "init": 3
+    }
+   }
+  },
+  {
+   "name": "already rolled back",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 10,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-key0014",
+     "key": "key0014",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-key0017",
+     "key": "key0017",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site02-key0028",
+     "key": "key0028",
+     "n": 1
+    }
+   ],
+   "rolled": [
+    "a1b2c3d4e5f6"
+   ],
+   "web4": null,
+   "decision": {
+    "roll": false,
+    "why": "rolled_back",
+    "current": "a1b2c3d4e5f6"
+   }
+  },
+  {
+   "name": "no previous",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site00-kn37zf536noq",
+     "key": "kn37zf536noq",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site01-k1",
+     "key": "k1",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site02-abc",
+     "key": "abc",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site03-site-one",
+     "key": "site-one",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site04-z9z9z9z9z9z9",
+     "key": "z9z9z9z9z9z9",
+     "n": 1
+    },
+    {
+     "detail": "app:a1b2c3d4e5f6:init:0f1e2d3c4b5a",
+     "app": "site05-prompter-app",
+     "key": "prompter-app",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": false,
+    "why": "no_previous",
+    "current": "a1b2c3d4e5f6"
+   }
+  },
+  {
+   "name": "engine codes are not counted",
+   "publication": {
+    "api": 4,
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "history": [
+     {
+      "app": "a1b2c3d4e5f6",
+      "integrity": "sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "at": 1797000000
+     },
+     {
+      "app": "0f1e2d3c4b5a",
+      "integrity": "sha384-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "at": 1796000000
+     },
+     {
+      "app": "c0ffee000001",
+      "integrity": "sha384-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "at": 1795000000
+     }
+    ]
+   },
+   "rows": [
+    {
+     "detail": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+     "app": "s0",
+     "key": "kn37zf536noq",
+     "n": 1
+    },
+    {
+     "detail": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+     "app": "s1",
+     "key": "k1",
+     "n": 1
+    },
+    {
+     "detail": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+     "app": "s2",
+     "key": "abc",
+     "n": 1
+    },
+    {
+     "detail": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+     "app": "s3",
+     "key": "site-one",
+     "n": 1
+    },
+    {
+     "detail": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+     "app": "s4",
+     "key": "z9z9z9z9z9z9",
+     "n": 1
+    },
+    {
+     "detail": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+     "app": "s5",
+     "key": "prompter-app",
+     "n": 1
+    },
+    {
+     "detail": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+     "app": "s6",
+     "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "n": 1
+    },
+    {
+     "detail": "engine:20261210.0123456789ab:fetch:20261118.4b211eb5e29a",
+     "app": "s7",
+     "key": "m0",
+     "n": 1
+    }
+   ],
+   "rolled": [],
+   "web4": null,
+   "decision": {
+    "roll": false,
+    "why": "below_sites",
+    "current": "a1b2c3d4e5f6",
+    "previous": "0f1e2d3c4b5a",
+    "stage": 100,
+    "sites": 0,
+    "previous_sites": 0,
+    "causes": {}
+   }
+  }
+ ]
+}

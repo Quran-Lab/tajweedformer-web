@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.1.2
+
+Each key opens only its own builds, and a Session can ask for any head the model has. No change is needed in an app.
+The npm package moves from 4.1.0 to 4.1.2, with what the hosted SDK 4.1.1 brought (below).
+
+- **Each key opens only its own builds.** When one site (or one desktop app's storage folder) is used with two keys,
+  such as a development key on the beta channel and a production key on stable, each key now keeps its own signed
+  config and its own model in use. Before, the model in use was one per folder, and the production key could open
+  the build that only the development key's config named. Model files stay shared per build, and a clean-up never
+  removes another key's model in use. A device updated from 4.1.1 keeps its model in use with no download: the first
+  key that starts takes it over as its own.
+- **Heads come from the model.** `model.heads` lists the heads a Session can compute: the twelve every model has,
+  then any the build adds (its signed manifest declares them, and the engine gives them to the frame). A Session's
+  `heads` option takes any of them by name, `'all'` is every head of the model, and the Heads of a chunk or a take
+  hold them as they hold the twelve (`get(name)`, `greedy(name)` for a ctc head). With today's engine the model has
+  exactly the twelve, as before.
+- A head name the open model does not have is refused when the Session starts, with `invalid_argument` and the words
+  `unknown head "<name>"; this model's heads are ...`.
+
+## 4.1.1 (the hosted SDK only)
+
+Released as the hosted SDK on 2026-12-11, with no npm release; the npm package has it from 4.1.2. No change is needed
+in an app.
+
+- **A page that started online once now starts offline.** The frame keeps its own page and files in the browser (a
+  service worker on Quran Lab's origin, kept for each site apart), so with no network the frame opens from the
+  device, and the lease and the model it already kept open as before. Before this, every start with no network failed
+  with `needs_connection`, although the model and the lease were on the device. Online, the frame still loads fresh
+  from Quran Lab, and a key that Quran Lab refuses removes what was kept for it.
+- **An update that does not start is never used.** The browser remembers the release of the frame that last opened a
+  model, and when a new release does not start, the loader goes back to that release (online or offline) and stays on
+  it until Quran Lab ships another. The engine does the same.
+- Every such fallback is reported once a day per browser (`update_failed`, with the browser's and system's family and
+  the loader's version; nothing of the learner).
+
 ## 4.1.0
 
 A new build of the model never stops an app, and the whole reference data. No change is needed in an app; the

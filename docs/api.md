@@ -1,4 +1,4 @@
-# @quran-lab/tajweedformer 4.1.0: API
+# @quran-lab/tajweedformer 4.1.2: API
 
 Every public name of the package, generated from [`web/index.d.ts`](../web/index.d.ts) by
 `scripts/make_api_doc.mjs`: do not edit this page by hand. In a browser the hosted loader
@@ -6,7 +6,7 @@ Every public name of the package, generated from [`web/index.d.ts`](../web/index
 same classes, and in Node its `node` entry runs them with a desktop key and its app id. The names and the call order
 are the same in the Android, Apple and C SDKs.
 
-> Type definitions for @quran-lab/tajweedformer 4.1.0 (web API 4): the whole public surface, and nothing else. The package is a thin wrapper that loads Quran Lab's hosted loader; the same names are on globalThis.QuranLab. Five concepts: Client, Model, Session, Heads, Backend. Call order: Client, model, listen, read.
+> Type definitions for @quran-lab/tajweedformer 4.1.2 (web API 4): the whole public surface, and nothing else. The package is a thin wrapper that loads Quran Lab's hosted loader; the same names are on globalThis.QuranLab. Five concepts: Client, Model, Session, Heads, Backend. Call order: Client, model, listen, read.
 
 ## Call order
 
@@ -48,6 +48,7 @@ option either: every app shows the same sharing sheet, and `create()` refuses an
 - [`TajweedReferenceCrossAyah`](#tajweedreferencecrossayah) (interface)
 - [`TajweedClip`](#tajweedclip) (interface)
 - [`TajweedSessionOptions`](#tajweedsessionoptions) (interface)
+- [`TajweedModelHead`](#tajweedmodelhead) (interface)
 - [`TajweedModel`](#tajweedmodel) (class)
 - [`TajweedSession`](#tajweedsession) (class)
 - [`RecitedOutcome`](#recitedoutcome) (type)
@@ -371,13 +372,27 @@ export interface TajweedSessionOptions
 
 - `context?: string`: Default: the config's inference.context, then the manifest's default.
 - `sampleRate?: number`: For pushed audio only (default 16000); listen sets it from the microphone or the clip.
-- `heads?: string[] | 'all'`: Head names, or 'all'. Default: log_probs, inter1_log_probs, timing_log_probs, gem, attr_qalqalah, conf.
+- `heads?: string[] | 'all'`: Names of model.heads, or 'all' (every head of the model). Default: log_probs, inter1_log_probs, timing_log_probs, gem, attr_qalqalah, conf. A name the model does not have is invalid_argument.
 - `backend?: 'auto' | 'cpu'`
 - `topK?: number`: Rank this many tokens in every decoded frame (default 0).
 - `endOnSilenceMs?: number`: When set, the take finishes after that much silence following speech.
 - `pace?: 'realTime' | 'fast'`: listen({ from }) only: 'realTime' (default) or 'fast'.
 - `onChunk?: (chunk: TajweedChunk) => void`
 - `onEvent?: (event: TajweedEvent) => void`
+
+## TajweedModelHead
+
+One head of the model: the twelve every model has, then any the build adds (its signed manifest declares them).
+
+```ts
+export interface TajweedModelHead
+```
+
+- `readonly name: string`
+- `readonly kind: 'ctc' | 'attribute'`
+- `readonly frameMs: number`: 40 or 20.
+- `readonly classes: number`: Values per frame: the token count for a ctc head.
+- `readonly classNames: readonly string[] | null`: An attribute head's class names, in value order; null for a ctc head (the names are tokens) and for one the build leaves unnamed.
 
 ## TajweedModel
 
@@ -394,6 +409,7 @@ export declare class TajweedModel
 - `readonly defaultContext: string`
 - `chunkMs(context?: string): number`
 - `readonly tokens: TajweedTokens`
+- `readonly heads: readonly TajweedModelHead[]`: The heads a Session can compute, in the model's order: the twelve, then the build's own.
 - `readonly calibration: TajweedCalibration | null`: The model's signed calibration; null only for a build that has none.
 - `readonly reference: TajweedReference | null`: The reference data: the expected units of each ayah, and from 4.1.0 its words, forms and madd entries from the reference pack; null only when the config names no pack for the model and the build has no table of its own.
 - `readonly sampleClips: readonly TajweedClip[]`: The model's sample clips (its self-test set), for listen({ from }).

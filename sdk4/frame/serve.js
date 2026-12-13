@@ -12,7 +12,7 @@ export function errorOf(e) {
   // (4.0.5, ERRORS_40 24.14: `words`, a refusal's reason the catalogue has words for, so the app's error says them)
   if (e instanceof SdkError) return { code: e.code, message: e.message, reason: e.reason || null, ...(typeof e.words === 'string' ? { words: e.words } : {}) };
   if (e instanceof ReportError) return { code: 'invalid_argument', message: e.message, reason: null };
-  const t = toTajweedError(e, { fallback: 'engine_failed', sdk: '4.1.0' });
+  const t = toTajweedError(e, { fallback: 'engine_failed', sdk: '4.1.2' });
   return { code: t.code, message: (e && e.message) || t.message, reason: (e && e.reason) || null };
 }
 
@@ -49,6 +49,8 @@ export function serve(port, ctl, { onClose = null } = {}) {
     background: (a) => ctl.background(a),
     foreground: () => ctl.foreground(),
     closeModel: () => { ctl.closeModel(); return {}; },
+    // 4.1.1 (FRAME_UPDATES_48 48.5): the loader's fallback reports
+    fell: (a) => (typeof ctl.fell === 'function' ? ctl.fell(a) : { took: 0 }),
     close: async () => { const r = await ctl.close(); if (onClose) onClose(); return r; },
   };
   port.onmessage = (e) => {

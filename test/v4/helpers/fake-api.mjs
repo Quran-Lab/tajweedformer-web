@@ -480,7 +480,7 @@ export function as40x(files, kv) {
     files.files.set(`${k.slice(0, i)}\n${p.slice(41)}`, v);
   }
   for (const k of [...kv.m.keys()]) {
-    if (['files.layout', 'files.legacy', 'files.current', 'update.bad'].includes(k)) kv.m.delete(k);
+    if (['files.layout', 'files.legacy', 'files.current', 'update.bad'].includes(k) || k.startsWith('files.current:')) kv.m.delete(k);
     else if (/^part:[0-9a-f]{40}\//.test(k)) { const v = kv.m.get(k); kv.m.delete(k); kv.m.set(`part:${k.slice(46).split('#')[0]}`, v); }
   }
 }

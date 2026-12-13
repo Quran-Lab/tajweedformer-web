@@ -49,7 +49,7 @@ failure gets: an answer from a server is never `needs_connection`.
 
 | What happened | Code |
 | --- | --- |
-| Quran Lab's frame did not answer on either host within 20 seconds (offline, or blocked by the page's Content-Security-Policy) | `needs_connection` from `create()` |
+| Quran Lab's frame did not answer on any of its hosts (blocked by the page's Content-Security-Policy, or offline on a first visit or in a browser that keeps nothing for a frame; from 4.1.1 a page that started online once starts offline) | `needs_connection` from `create()` |
 | A request the call needs got no answer at all and nothing of the model is on the device yet | `needs_connection` |
 | The SDK needs Quran Lab to continue and Quran Lab gave no answer | `needs_connection` |
 | Quran Lab answered with a failure: a server error, a 429, a redirect, a config that does not verify or has expired with none stored | `download_failed`; the message names what answered ("the server answered 503"). Call again later |

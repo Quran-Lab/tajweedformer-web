@@ -44,7 +44,7 @@ test('a storage failure while the trial installs the new build (quota) never mov
     assert.deepEqual([three.lastTrial.stage, three.lastTrial.expected], ['install', 'not_now']);
     assert.equal((three.state.get('update.hold') || {}).build, b, `a hold: the not-now came after b's lease (${JSON.stringify(three.lastTrial)})`);
     assert.equal(three.state.get('update.bad'), null, 'storage is no fault of the build');
-    assert.equal(three.state.get('files.current').build, p.a.build);
+    assert.equal(three._current().build, p.a.build);
     assert.ok(await take(three) > 0);
     await three.close();
     // the next page, offline: the old build opens from OPFS with no download

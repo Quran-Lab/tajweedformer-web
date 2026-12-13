@@ -24,7 +24,9 @@ const code = (c) => (e) => e && e.name === 'TajweedError' && e.code === c;
 // (TajweedErrorCode is named there too: declared in web/index.d.ts as the type of `code`, not exported)
 const ENTRY = ['LOADER_URL', 'API', 'loadQuranLab'];
 const CLASSES = ['TajweedClient', 'TajweedModel', 'TajweedSession', 'TajweedHeads', 'TajweedError', 'Microphone'];
-const OBJECTS = ['TajweedAnalytics', 'TajweedSharing', 'TajweedTokens', 'TajweedCalibration', 'TajweedClip'];
+const OBJECTS = ['TajweedAnalytics', 'TajweedSharing', 'TajweedTokens', 'TajweedCalibration', 'TajweedClip',
+  // contract section 52 (MODEL_HEADS_52.md): model.heads
+  'TajweedModelHead'];
 const DATA = ['TajweedClientOptions', 'TajweedSessionOptions', 'TajweedChunk', 'TajweedEvent', 'TajweedDecoded', 'TajweedToken', 'TajweedWord',
   'TajweedFrame', 'TajweedHead', 'TajweedBackend', 'TajweedDiagnosis', 'TajweedReference', 'RecitedOutcome',
   // 4.0.2 (ERRORS_40.md 24.13): the cause on a TajweedError
