@@ -7,7 +7,7 @@
 // layer per chunk unless the app reads them.
 import { TajweedError, toTajweedError, invalid } from './errors.js';
 import { tag, tagEngine } from '../platform/error-reports.js';
-import { TajweedHeads, decodedOf, joinArrays } from './heads.js';
+import { TajweedHeads, decodedOf, joinArrays, HEAD_NAMES } from './heads.js';
 import { SpeechTracker, DEFAULT_SILENCE_MS, greedyIds } from './speech.js';
 import { ayahsIn } from './surahs.js';
 import { decodeFrames } from '../tajweed/decode.js';
@@ -202,7 +202,7 @@ export class TajweedSession {
       const n40 = st.n40, isFinal = silence || (last && i === list.length - 1), topK = this._o.topK;
       const chunk = {
         index: this._index++, startMs: 40 * c.firstFrame, endMs: 40 * (c.firstFrame + c.n40), firstFrame: c.firstFrame,
-        backend: WASM_BACKEND, speech: sp.speech, heads: new TajweedHeads(c.heads, c.n40, names, { topK }),
+        backend: WASM_BACKEND, speech: sp.speech, heads: new TajweedHeads(c.heads, c.n40, names, { topK, heads: this._m.heads }),
       };
       let decoded = null;
       Object.defineProperty(chunk, 'decoded', {
@@ -267,7 +267,7 @@ export class TajweedSession {
     // silence, its limit or the end of its clip: normal; the page hidden or the microphone lost: interrupted
     this._end4 = cancelled ? 'cancelled' : reason === 'error' ? 'error' : (kind === 'finish' || ['silence', 'limit', 'sourceEnd'].includes(reason)) ? 'normal'
       : ['hidden', 'background', 'interrupted'].includes(reason) ? 'interrupted' : 'normal';
-    if (!cancelled) this._heads = new TajweedHeads(joinArrays(st.arrays), st.n40, this._m.names, { topK: this._o.topK, isFinal: true });
+    if (!cancelled) this._heads = new TajweedHeads(joinArrays(st.arrays), st.n40, this._m.names, { topK: this._o.topK, isFinal: true, heads: this._m.heads });
     if (cancelled) this._error = new TajweedError('cancelled');
     else if (reason === 'error') this._error = error || new TajweedError('engine_failed', { detail: 'the take failed' });
     if (kind === 'self') this._emit({ type: 'ended', reason, ...(reason === 'error' ? { error: this._error } : {}) });
@@ -289,7 +289,8 @@ export class TajweedSession {
     const tokens = {}, margins = [], confidences = [];
     const counts = this._speech.counts();
     if (this._counts) {
-      for (const n of this._heads.names) { const h = this._heads.get(n); if (h.kind === 'ctc') tokens[n] = this._heads.greedy(n).length; }
+      // (section 52.6 item 5: the twelve's counts only, until the server's schema takes a build's own heads)
+      for (const n of this._heads.names) { const h = this._heads.get(n); if (h.kind === 'ctc' && HEAD_NAMES.includes(n)) tokens[n] = this._heads.greedy(n).length; }
       // margin and confidence per emitted token, from the decoded layer (never from a judge)
       for (const t of this._heads.decoded().tokens) {
         margins.push(st.frames[t.peakMs / 40].margin);

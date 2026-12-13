@@ -11,6 +11,7 @@ import { MODEL_VERSION_RE } from '../../web/tajweed/manifest.js';
 import { refuseRemovedOptions } from '../shared/options.js';
 import { ROLES, Endpoints } from '../shared/endpoints.js';
 import { tag } from '../../web/platform/error-reports.js';
+import { appCode } from '../shared/updates48.js';
 
 /* global __QL_FRAME_BASE__, __QL_FRAME_FALLBACK__, __QL_API__, __QL_TEST__, __QL_APP__, __QL_SHARING_SHA384__, __QL_PINS__ */
 const APP = typeof __QL_APP__ !== 'undefined' ? __QL_APP__ : null;
@@ -25,7 +26,7 @@ export const FRAME_FALLBACK = typeof __QL_FRAME_FALLBACK__ !== 'undefined' ? __Q
  * loader carries this list itself: it is never taken from a config (28.2). */
 export const FRAME_BASES = Object.freeze(typeof __QL_FRAME_BASE__ !== 'undefined' ? [FRAME_BASE, FRAME_FALLBACK] : ROLES.web_frame.map((h) => `https://${h}`));
 export const API_URL = typeof __QL_API__ !== 'undefined' ? __QL_API__ : 'https://api.quranlab.ai';
-export const SDK_VERSION = '4.1.0';
+export const SDK_VERSION = '4.1.2';
 export const API = 4;
 const MADE = Symbol('TajweedClient.create');
 const MAX_CHECKS = 100_000;
@@ -104,12 +105,35 @@ export class TajweedClient {
           : [...FRAME_BASES];
       const apiUrl = t._apiUrl || API_URL;
       const chunk = loadSharingChunk(frameBases[0]).catch(() => null);
+      // 4.1.1 (FRAME_UPDATES_48 48.3): the app of this site's last good start, and the apps that failed here
+      const apps = readApps();
+      const good = apps.good ? apps.good.app : null;
       // the origin check, when no frame answers, goes through the api order (28.3)
-      link = await openFrame({ key: o.key, frameBases, apiUrl, endpoints: Endpoints.fromSeams({ apiUrl }), storage: o.storage || null, timeoutMs: t._timeoutMs, switchMs: t._switchMs,
-        threads: o.threads || 'off', opts: { appVersion: o.appVersion, appBuild: o.appBuild, threads: o.threads || 'off' } });
+      const frameOpts = { key: o.key, apiUrl, endpoints: Endpoints.fromSeams({ apiUrl }), storage: o.storage || null, timeoutMs: t._timeoutMs, switchMs: t._switchMs,
+        goodAfterMs: t._goodAfterMs, slowUntilMs: t._slowUntilMs,
+        threads: o.threads || 'off', opts: { appVersion: o.appVersion, appBuild: o.appBuild, threads: o.threads || 'off', loader: SDK_VERSION } };
+      let rpcNow = null;
+      link = await openFrame({ ...frameOpts, frameBases, good, declines: (app) => isBad(apps, app),
+        // the host's own frame never said hello while the good app's did (48.3 item 4): reported, never marked
+        onFell: ({ failed, cause }) => { if (good) { noteFell(appCode(failed, cause, good)); if (rpcNow) sendFell(rpcNow); } } });
       // the frame of the fallback host answered: said in the error reports (silent: the page gets no error)
       const pending = [...takePending(), ...(link.fallback ? [{ reason: 'frame_fallback', code: 'none' }] : [])];
-      const init = await link.rpc.call('init', { pending });
+      let init;
+      try { init = await link.rpc.call('init', { pending }); } catch (e) {
+        // 48.3 item 5: a failure of the frame itself on an app that is not the good one: that app is marked bad and the
+        // good app's frame opened on the same host, once; an answer of Quran Lab is never the frame's failure
+        if (!(good && link.app && link.app !== good && frameFailure(e))) throw e;
+        const cause = offline() ? 'cache' : 'init';
+        markBad(link.app, cause);
+        noteFell(appCode(link.app, cause, good));
+        const base = link.base;
+        link.close();
+        link = null;
+        link = await openFrame({ ...frameOpts, frameBases: [base], app: good });
+        init = await link.rpc.call('init', { pending });
+      }
+      rpcNow = link.rpc;
+      sendFell(link.rpc);
       // the sharing chunk from the host whose frame answered (the first host's chunk is not waited for when it gave
       // no frame)
       const mod = link.fallback ? await loadSharingChunk(link.base).catch(() => null) : await chunk;
@@ -173,7 +197,20 @@ export class TajweedClient {
     const promise = (async () => {
       if (this._model && !this._model._closed) await this._model.close();
       let info;
-      try { info = await this._x.rpc.call('model', { version: pinned }); } catch (e) { throw this._fail(e, 'engine_failed'); }
+      try { info = await this._x.rpc.call('model', { version: pinned }); } catch (e) {
+        // 48.3 item 6: an open that failed in the frame itself, on an app that is not the good one: the next create()
+        // goes back to the good app
+        const link = this._x.link, apps = readApps();
+        if (link && link.app && apps.good && apps.good.app !== link.app && frameFailure(e)) {
+          const cause = offline() ? 'cache' : 'open';
+          markBad(link.app, cause);
+          noteFell(appCode(link.app, cause, apps.good.app));
+          sendFell(this._x.rpc);
+        }
+        throw this._fail(e, 'engine_failed');
+      }
+      // 48.3 item 6: the first model open that resolves is this site's good start: its app is remembered
+      if (this._x.link && this._x.link.app) markGood(this._x.link.app);
       this.pin = info.pin;
       if (this._i.link) { this._i.link.modelRevision = info.version; this._i.link.modelBuild = info.build; }
       const model = makeModel({ info, rpc: this._x.rpc, clock: () => Date.now(), share: this._i.link,
@@ -288,6 +325,98 @@ function connection() {
   if (c.saveData === true || c.type === 'cellular') return 'metered';
   if (c.type === 'wifi' || c.type === 'ethernet') return 'unmetered';
   return 'unknown';
+}
+
+// ---- the last good start (FRAME_UPDATES_48 48.3, web 4.1.1) ----
+// In this site's localStorage: { v: 1, good: { app, at } | null, bad: { <app id>: { at, cause } } }. `bad` entries last
+// BAD_MS and at most BAD_MAX are kept. Nothing else, and no key.
+const APPS_KEY = 'quranlab.sdk4.apps';
+const FELL_KEY = 'quranlab.sdk4.fell';
+export const BAD_MS = 24 * 3600 * 1000;
+const BAD_MAX = 4;
+const FELL_MAX = 8;
+const FELL_DAYS = 7;
+const APP_ID = /^[0-9a-f]{12}$/;
+const offline = () => !!(globalThis.navigator && globalThis.navigator.onLine === false);
+const utcDay = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 10);
+const ls = () => { try { return globalThis.localStorage || null; } catch (_) { return null; } };
+
+/** The kept state, cleaned (a bad entry past BAD_MS is gone). */
+export function readApps(now = Date.now()) {
+  const out = { v: 1, good: null, bad: {} };
+  try {
+    const x = JSON.parse((ls() && ls().getItem(APPS_KEY)) || 'null');
+    if (x && x.good && APP_ID.test(String(x.good.app)) && Number.isFinite(x.good.at)) out.good = { app: x.good.app, at: x.good.at };
+    for (const [app, b] of Object.entries(x && x.bad && typeof x.bad === 'object' ? x.bad : {})) {
+      if (APP_ID.test(app) && b && Number.isFinite(b.at) && now - b.at >= 0 && now - b.at < BAD_MS) out.bad[app] = { at: b.at, cause: String(b.cause || '') };
+    }
+  } catch (_) { /* none */ }
+  return out;
+}
+function writeApps(v) { try { const s = ls(); if (s) s.setItem(APPS_KEY, JSON.stringify(v)); } catch (_) { /* not kept */ } }
+/** 48.3 item 3: whether a hello's app is declined (it failed here within BAD_MS while another app is good). */
+export function isBad(apps, app, now = Date.now()) {
+  const b = apps && apps.bad && apps.bad[app];
+  return !!(b && now - b.at >= 0 && now - b.at < BAD_MS && apps.good && apps.good.app !== app);
+}
+export function markGood(app, now = Date.now()) {
+  if (!APP_ID.test(String(app))) return;
+  const v = readApps(now);
+  v.good = { app, at: now };
+  delete v.bad[app];
+  writeApps(v);
+}
+export function markBad(app, cause, now = Date.now()) {
+  if (!APP_ID.test(String(app))) return;
+  const v = readApps(now);
+  v.bad[app] = { at: now, cause };
+  v.bad = Object.fromEntries(Object.entries(v.bad).sort((a, b) => b[1].at - a[1].at).slice(0, BAD_MAX));
+  writeApps(v);
+}
+// 48.5 item 4: the fallback reports the loader made, kept until a frame takes them (at most FELL_MAX, each at most
+// FELL_DAYS old, the newest kept; one per code and day)
+function readFell(now = Date.now()) {
+  try {
+    const list = JSON.parse((ls() && ls().getItem(FELL_KEY)) || '[]');
+    const oldest = utcDay(now - (FELL_DAYS - 1) * 86400000);
+    return Array.isArray(list) ? list.filter((r) => r && typeof r.code === 'string' && typeof r.day === 'string' && r.day >= oldest).slice(-FELL_MAX) : [];
+  } catch (_) { return []; }
+}
+function writeFell(list) { try { const s = ls(); if (s) { if (list.length) s.setItem(FELL_KEY, JSON.stringify(list.slice(-FELL_MAX))); else s.removeItem(FELL_KEY); } } catch (_) { /* not kept */ } }
+export function noteFell(code, now = Date.now()) {
+  if (!code) return;
+  const day = utcDay(now);
+  const list = readFell(now);
+  if (!list.some((r) => r.code === code && r.day === day)) list.push({ code, day, loader: SDK_VERSION });
+  writeFell(list);
+}
+// the kept reports to the frame (its `fell` call); those it took are dropped, and a frame that has no such call (older
+// than 4.1.1) leaves them for the next
+let fellChain = Promise.resolve(0);
+export function sendFell(rpc) {
+  fellChain = fellChain.catch(() => 0).then(() => {
+    const list = readFell();
+    if (!list.length || !rpc) return 0;
+    return rpc.call('fell', { fell: list }).then((r) => {
+      if (r && Number.isInteger(r.took)) writeFell(readFell().filter((x) => !list.some((y) => y.code === x.code && y.day === x.day)));
+      return r && r.took;
+    }, () => 0);
+  });
+  return fellChain;
+}
+/**
+ * 48.3 items 5 and 6: a failure of the frame's own code, which another release of the frame may not have: its engine
+ * Worker did not start (the frame's fail message), or engine_failed from a script error of the frame (the cause names
+ * a TypeError, ReferenceError or SyntaxError). Never an answer of Quran Lab, never the model, the store, the memory
+ * or the browser's engine support, which the app that last worked would meet the same way (and whose reports would
+ * count against the new app in the server's rollback).
+ */
+const SCRIPT_ERRORS = ['TypeError', 'ReferenceError', 'SyntaxError'];
+export function frameFailure(e) {
+  if (!e) return false;
+  if (e.qlFrameFail === true) return true;
+  const c = e.qlCause || e.errorCause || {};
+  return e.code === 'engine_failed' && SCRIPT_ERRORS.includes(c.errorName);
 }
 
 // Failures of the frame itself (it did not answer: offline, a Content-Security-Policy that blocks it, a browser that

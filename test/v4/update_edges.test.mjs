@@ -323,7 +323,7 @@ test('a switch whose record cannot be written is not now with the hold: the next
   const p = await prepared();
   const c = await p.page();
   const wi = c.state.writeIf.bind(c.state);
-  c.state.writeIf = (k, v, w) => (k === 'files.current' ? Promise.resolve(false) : wi(k, v, w));
+  c.state.writeIf = (k, v, w) => (k.startsWith('files.current') ? Promise.resolve(false) : wi(k, v, w));
   let trials = 0;
   const tr = c._trial.bind(c);
   c._trial = (...x) => { trials++; return tr(...x); };

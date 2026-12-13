@@ -92,7 +92,10 @@ test('the first host answers: no second frame, the first is the page\'s', async 
   const ack = b.frames[0].posted[0];
   assert.equal(ack.msg.ql, ACK);
   assert.equal(ack.origin, A, 'the ack is addressed to the frame\'s origin only');
-  assert.equal(b.listening(), 0);
+  // 4.1.1 (FRAME_UPDATES_48 48.3 item 5): one listener stays while the link lives, for the frame's fail message
+  assert.equal(b.listening(), 1);
+  link.close();
+  assert.equal(b.listening(), 0, 'none once the link is closed');
   closePorts(b);
 });
 

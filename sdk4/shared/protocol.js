@@ -1,8 +1,11 @@
 // The messages between the host page (the loader) and Quran Lab's frame and engine Worker. API number 4.
 //
 // 1. Handshake, frame <-> parent window (window.postMessage, never a wildcard target):
-//      frame  -> parent  { ql: 'hello', api: 4, nonce }                    to window.parent (a nonce only)
+//      frame  -> parent  { ql: 'hello', api: 4, nonce, app? }              to window.parent (a nonce, and from web 4.1.1
+//                                                                          the frame's own app id, FRAME_UPDATES_48 48.3)
 //      parent -> frame   { ql: 'ack', api: 4, nonce } + MessagePort        addressed to the frame's origin only
+//      frame  -> parent  { ql: 'fail', api: 4, nonce, why: 'worker' }      4.1.1: the engine Worker did not start (48.3
+//                                                                          item 5), to the site's origin only
 //    The frame accepts the ack only from window.parent with the nonce, and the site is the ack's event.origin, which
 //    the browser stamps (checked against location.ancestorOrigins where the browser has it). No message field, URL
 //    part or referrer is ever the site (frame.js). The frame refuses to run top-level or in a window.open window.
@@ -14,8 +17,11 @@
 export const API = 4;
 export const HELLO = 'hello';
 export const ACK = 'ack';
+export const FAIL = 'fail';
 export const OPS = Object.freeze(['init', 'model', 'prefetch', 'storage', 'removeModels', 'diagnose', 'warm', 'start', 'push', 'finish',
-  'cancel', 'reportRecited', 'reportChecks', 'telemetryCount', 'takeReport', 'clip', 'reference', 'referenceFetch', 'referenceWords', 'referenceCrossAyah', 'referenceNames', 'referenceState', 'background', 'foreground', 'closeModel', 'close', 'endpoints']);
+  'cancel', 'reportRecited', 'reportChecks', 'telemetryCount', 'takeReport', 'clip', 'reference', 'referenceFetch', 'referenceWords', 'referenceCrossAyah', 'referenceNames', 'referenceState', 'background', 'foreground', 'closeModel', 'close', 'endpoints',
+  // 4.1.1 (FRAME_UPDATES_48 48.5): the loader's fallback reports, which the frame sends as update_failed issues
+  'fell']);
 
 /** The ArrayBuffers of a value, for postMessage's transfer list. */
 export function transferables(x, out = []) {

@@ -1,6 +1,6 @@
 {
   "name": "@quran-lab/tajweedformer",
-  "version": "4.1.0",
+  "version": "4.1.2",
   "description": "TajweedFormer, API 4. In a browser: a thin wrapper that loads Quran Lab's hosted loader, which runs the protected engine in a frame and Worker on Quran Lab's origin. In Node: a desktop app, the same signed engine in a worker thread. The model is only usable through the SDK.",
   "type": "module",
   "main": "web/index.js",
@@ -55,7 +55,8 @@
     "gen:errors": "node scripts/gen_errors.mjs",
     "test:3x": "node --max-old-space-size=2048 --expose-gc --test --test-concurrency=3 --test-timeout=300000 \"test/*.test.mjs\"",
     "build:web4": "python scripts/build_web4.py hosted",
-    "test:browser4": "node scripts/browser-web4.mjs"
+    "test:browser4": "node scripts/browser-web4.mjs",
+    "test:browser4ext": "node scripts/browser-web4-extension.mjs"
   },
   "license": "SEE LICENSE IN README.md",
   "repository": {

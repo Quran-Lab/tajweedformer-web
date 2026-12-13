@@ -281,7 +281,7 @@ test('the build in use whose lease the server refuses (404 build_unknown, retire
   assert.equal(r.build, p.b.build, 'b opened');
   assert.equal(trials, 1, 'after its trial');
   assert.equal(c.lastTrial.expected, 'passed');
-  assert.equal(c.state.get('files.current').build, p.b.build);
+  assert.equal(c._current().build, p.b.build);
   await c.close();
   // a refused lease of the build in use and a new build whose own trial fails: the app gets the build in use's error
   const q = await prepared({ o, srvOpts: { now: () => Math.floor((Date.now() + clock.off) / 1000) } });

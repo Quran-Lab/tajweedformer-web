@@ -8,7 +8,7 @@ import { MIN_SILENCE_MS, MAX_SILENCE_MS } from '../../web/api/speech.js';
 import { Microphone } from '../../web/api/microphone.js';
 import { TajweedError, invalid } from '../../web/api/errors.js';
 import { WORD_BOUNDARY } from '../../web/tajweed/decode.js';
-import { BLANK } from '../../web/tajweed/heads.js';
+import { BLANK, MODEL_HEADS } from '../../web/tajweed/heads.js';
 import { checkReport, ReportError } from '../shared/recited.js';
 import { errorFrom } from './errors.js';
 
@@ -27,6 +27,20 @@ function makeTokens(names) {
     name(id) { return Number.isInteger(id) && id >= 0 && id < names.length ? names[id] : null; },
     id(name) { return ids.has(name) ? ids.get(name) : null; },
   });
+}
+
+/**
+ * The model's heads as the frame read them from the Core: the
+ * twelve, then the build's own. The twelve from a frame that sends none.
+ */
+function makeHeads(list) {
+  const ok = Array.isArray(list) && list.length >= MODEL_HEADS.length && list.length <= 32
+    && list.every((h) => h && typeof h.name === 'string' && (h.kind === 'ctc' || h.kind === 'attribute') && (h.frameMs === 20 || h.frameMs === 40) && Number.isInteger(h.classes))
+    && MODEL_HEADS.every((h, i) => list[i].name === h.name);
+  if (!ok) return MODEL_HEADS;
+  return Object.freeze(list.map((h, i) => (i < MODEL_HEADS.length ? MODEL_HEADS[i] : Object.freeze({
+    name: h.name, kind: h.kind, frameMs: h.frameMs, classes: h.classes, classNames: Array.isArray(h.classNames) ? Object.freeze([...h.classNames]) : null,
+  }))));
 }
 
 function makeCalibration(c) {
@@ -101,6 +115,8 @@ export class TajweedModel {
     this.contexts = Object.freeze([...i.contexts]);
     const names = i.tokens || Array.from({ length: 38 }, (_, k) => `#${k}`);
     this.tokens = makeTokens(names);
+    /** The model's heads: { name, kind, frameMs, classes, classNames } of the twelve, then of the build's own heads. */
+    this.heads = makeHeads(i.heads);
     this.calibration = makeCalibration(i.calibration);
     // the reference data (SPEC 13.7; contract section 43): units() as before, read by the Core from the build's own
     // table (downloaded with the model); words(), crossAyah() and names() from the public reference pack, which
@@ -160,7 +176,7 @@ export class TajweedModel {
       takeFinished(o) { if (share) share.takeFinished(o); },
     };
     this._forSession = {
-      host, rpc, names, platform, clock: x.clock, limits: x.limits || null, onDrop: x.onDrop || null,
+      host, rpc, names, heads: this.heads, platform, clock: x.clock, limits: x.limits || null, onDrop: x.onDrop || null,
       ensureContext: async () => {},
       sessionEnded: (s) => { if (self._open === s) self._open = null; },
       cohort: (context) => ({ revision: self.version, build: self.build, context, backend: 'cpu' }),
@@ -194,7 +210,7 @@ export class TajweedModel {
       throw invalid(`endOnSilenceMs must be off (0 or null) or a whole number of milliseconds from ${MIN_SILENCE_MS} to ${MAX_SILENCE_MS}`);
     }
     for (const k of ['onChunk', 'onEvent']) if (o[k] !== undefined && o[k] !== null && typeof o[k] !== 'function') throw invalid(`${k} must be a function`);
-    return { context, sampleRate, heads: selectHeads(o.heads), topK, endOnSilenceMs, onChunk: o.onChunk || null, onEvent: o.onEvent || null };
+    return { context, sampleRate, heads: selectHeads(o.heads, this.heads), topK, endOnSilenceMs, onChunk: o.onChunk || null, onEvent: o.onEvent || null };
   }
 
   _session(o, source) {

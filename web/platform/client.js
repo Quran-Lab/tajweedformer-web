@@ -16,7 +16,7 @@ import { MODEL_STOP_REASONS, stopReasonOf } from '../api/errors.js';
 import { Endpoints, ROLES, API_BODY_MS, HEAD_MS, retryAfterOf, StepBack, noStatusReason } from '../../sdk4/shared/endpoints.js';
 import { rejected, jsonCheck, tokenCheck, challengeCheck, chainOf } from '../../sdk4/shared/checks.js';
 
-export const SDK_VERSION = '4.1.0';
+export const SDK_VERSION = '4.1.2';
 // the first host of each role (ENDPOINTS_40.md 28.1): every request to the API goes through the api order of the
 // endpoint set (sdk4/shared/endpoints.js), the first host first, the others when it cannot be reached (28.3)
 export const API_URL = `https://${ROLES.api[0]}`;
@@ -911,6 +911,33 @@ export class QuranLab {
     const q = this.state.get('issues.queue') || [];
     q.push({ day: utcDay(this.clock()), platform: this.platform, sdk_version: SDK_VERSION, app_version: this.appVersion, os_version: String(this.telemetry.device.os_major),
       device_class: this.telemetry.device.class, backend: 'exact', ...(revision ? { revision: String(revision) } : {}), kind: 'update_failed', code: c });
+    this.state.set('issues.queue', q.slice(-20));
+    return true;
+  }
+
+  /**
+   * Web 4.1.1: a hosted app or an engine build that failed to start, and the one the
+   * SDK fell back to: the section 7 issue `update_failed` with the code app:<failed|unknown>:<cause>:<to> or
+   * engine:<failed>:<cause>:<to> and the closed `detail` {browser, os, loader}. Once per code and UTC day in this
+   * browser (the issue record, as engine_failed); `day` the day it happened (the loader's report may be days old, at
+   * most 7, which the server accepts); flags.issues false sends none. Returns whether it was queued.
+   */
+  reportFellBack(code, detail, day = null) {
+    if (!this.issuesOn || this.flags.issues === false) return false;
+    const c = String(code || '');
+    if (!/^(app|engine):[A-Za-z0-9_.:-]{1,57}$/.test(c) || !detail || typeof detail !== 'object') return false;
+    const today = utcDay(this.clock());
+    const d = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= today && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`) <= 6 * 86400000 ? day : today;
+    const seen = this.state.get('issues.seen') || {};
+    const sig = `${d}|update_failed|${c}`;
+    if (seen[sig]) return false;
+    for (const s of Object.keys(seen)) if (s.slice(0, 10) < utcDay(this.clock() - 7 * 86400000)) delete seen[s];
+    seen[sig] = 1;
+    this.state.set('issues.seen', seen);
+    const q = this.state.get('issues.queue') || [];
+    q.push({ day: d, platform: this.platform, sdk_version: SDK_VERSION, app_version: this.appVersion, os_version: String(this.telemetry.device.os_major),
+      device_class: this.telemetry.device.class, backend: 'exact', kind: 'update_failed', code: c,
+      detail: { browser: String(detail.browser), os: String(detail.os), loader: String(detail.loader) } });
     this.state.set('issues.queue', q.slice(-20));
     return true;
   }

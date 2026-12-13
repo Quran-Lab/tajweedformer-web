@@ -20,6 +20,8 @@ self.onmessage = async (e) => {
   if (d.ql !== 'start' || !d.port || !d.frame) return;
   self.onmessage = null;
   const frame = d.frame; // the frame's own port: Turnstile tokens, show and hide
+  // 4.1.1: this Worker runs (FRAME_UPDATES_48 48.3 item 5: an error before this is a Worker that did not start)
+  frame.postMessage({ started: true });
   let tsSeq = 0;
   const tsWaiting = new Map();
   frame.onmessage = (m) => {
@@ -41,11 +43,14 @@ self.onmessage = async (e) => {
   const turnstilePrepare = () => frame.postMessage({ prepare: true });
   const name = `quranlab-sdk4${d.storage ? '.' + d.storage : ''}`;
   const ctl = new Controller({
-    key: d.key, site: d.site, apiUrl: API_URL, modelsUrl: typeof __QL_MODELS__ !== 'undefined' ? __QL_MODELS__ : undefined, trustedKeys: PINS, appVersion: d.appVersion, appBuild: d.appBuild,
+    key: d.key, site: d.site, apiUrl: API_URL, modelsUrl: typeof __QL_MODELS__ !== 'undefined' ? __QL_MODELS__ : undefined, trustedKeys: PINS, appVersion: d.appVersion, appBuild: d.appBuild, loaderVersion: d.loader,
     files: await openFiles(name), kv: await openKV(name), turnstile, turnstilePrepare,
     // 4.0.2: the app this Worker was served from (/4/app/<id>/worker.js), on every report it makes
     frameApp: frameAppOf(self.location && self.location.pathname),
-    loadEngine: (config) => loadEngine({ base: ENGINE_BASE, config, pinned: PINS, builtIn: ENGINE_BUILTIN, threads: d.threads === 'auto' ? 'auto' : 'off' }),
+    // 48.4: the engine of this site's last good start is tried after the config's own two builds
+    loadEngine: (config, { good = null } = {}) => loadEngine({ base: ENGINE_BASE, config, pinned: PINS, builtIn: ENGINE_BUILTIN, good, threads: d.threads === 'auto' ? 'auto' : 'off' }),
+    // 48.1 item 4: the first good start of this page: the engine files it used go to the frame cache with the app's
+    onGoodStart: ({ engineFiles }) => frame.postMessage({ keep: { engine: engineFiles } }),
   });
   serve(d.port, ctl, { onClose: () => setTimeout(() => self.close(), 0) });
   // the Core's background timer (18.6.3 checks, the journal of fed units): never on a take's path

@@ -14,6 +14,7 @@
 // agreement, and the callback answers from it; any other request is refused (the call then fails QLC_E_KEYSTORE).
 // docs/core-requests.md asks the Core for a two-step form that removes the need.
 import { utf8, fromUtf8, hex, randomBytes } from '../shared/bytes.js';
+import { MODEL_HEADS } from '../../web/tajweed/heads.js';
 
 export const QLC = Object.freeze({
   OK: 0, E_ARG: -1, E_NOMEM: -2, E_STORAGE: -3, E_MANIFEST: -4, E_NEEDS_CONNECTION: -5, E_LEASE: -6, E_FILE: -7,
@@ -29,6 +30,12 @@ export const HEADS = Object.freeze([
   ['attr_face', 4, 20], ['boundary', 1, 20], ['conf', 1, 20],
 ]);
 export const headMask = (names) => names.reduce((m, n) => m | (1 << HEADS.findIndex((h) => h[0] === n)), 0) >>> 0;
+/**
+ * Contract section 52 (MODEL_HEADS_52.md 52.5): qlc_stream_set_heads' mask over a model's heads (modelHeads), bit i for
+ * head i; a name the model does not have sets no bit.
+ */
+export const modelMask = (heads, names) => names.reduce((m, n) => { const i = heads.findIndex((h) => h.name === n); return i < 0 ? m : m | (1 << i); }, 0) >>> 0;
+const KINDS = ['ctc', 'attribute'];
 
 /** qlc_detail's codes by name (qlcore.h QLC_D_*, quranlab-core 4a5663c): after E_LEASE, and after E_FILE. */
 export const QLC_D = Object.freeze({
@@ -310,6 +317,7 @@ export class Core {
       const h = this.M._qlc_model_open(this.ptr, m, manifest.length, o, st);
       if (!h) this._check(this._i32(st) || QLC.E_ENGINE, 'qlc_model_open');
       this.model = h;
+      this._heads = null;
       this.modelRate = sampleRate;
       this.referenceLoaded = false;
       return h;
@@ -319,7 +327,51 @@ export class Core {
   closeModel() {
     this.endStream();
     if (this.model) { this.M._qlc_model_close(this.model); this.model = 0; }
+    this._heads = null;
     this.referenceLoaded = false;
+  }
+
+  /**
+   * The open model's heads (section 52.5): [{ name, kind ('ctc' | 'attribute'), frameMs, classes, classNames }], the
+   * twelve (heads 0 to 11) then the build's own, as the Core keeps them for the context it opened. The twelve from a
+   * Core without qlc_model_head_count (c4 and earlier: the web's c3 engine), and from one whose answer is not that
+   * shape. Read once per model open.
+   */
+  modelHeads() {
+    const M = this.M;
+    if (!this.model) return MODEL_HEADS;
+    if (this._heads) return this._heads;
+    let out = MODEL_HEADS;
+    if (typeof M._qlc_model_head_count === 'function' && typeof M._qlc_model_head_info === 'function') {
+      const n = M._qlc_model_head_count(this.model);
+      if (n > MODEL_HEADS.length && n <= 32) {
+        const o = this._alloc(12);
+        const list = this._with([o], () => {
+          const got = [];
+          for (let i = 0; i < n; i++) {
+            const p = M._qlc_model_head_info(this.model, i, o, o + 4, o + 8);
+            if (!p) return null;
+            const dv = this._dv(), kind = KINDS[dv.getInt32(o, true)], frameMs = dv.getInt32(o + 4, true), classes = dv.getInt32(o + 8, true);
+            const name = this.cstr(p);
+            if (!kind || (frameMs !== 20 && frameMs !== 40) || !(classes >= 1 && classes <= 64)) return null;
+            let classNames = null;
+            if (kind === 'attribute' && typeof M._qlc_model_head_class === 'function') {
+              const cn = [];
+              for (let c = 0; c < classes; c++) { const q = M._qlc_model_head_class(this.model, i, c); if (!q) break; cn.push(this.cstr(q)); }
+              if (cn.length === classes) classNames = Object.freeze(cn);
+            }
+            got.push(Object.freeze({ name, kind, frameMs, classes, classNames }));
+          }
+          return got;
+        });
+        // heads 0 to 11 are qlc_heads' twelve, whatever else a Core says: a list that disagrees is not taken
+        if (list && MODEL_HEADS.every((h, i) => list[i].name === h.name && list[i].frameMs === h.frameMs && list[i].classes === h.classes)) {
+          out = Object.freeze(list.map((h, i) => (i < MODEL_HEADS.length ? MODEL_HEADS[i] : h)));
+        }
+      }
+    }
+    this._heads = out;
+    return out;
   }
 
   chunkMs() { return this.model ? this.M._qlc_model_chunk_ms(this.model) : 0; }
@@ -334,7 +386,11 @@ export class Core {
   }
 
   // ---- streams: outputs only ----
-  /** One stream; onChunk gets { n40, n20, vocab, heads: { name: Float32Array } } per engine chunk. */
+  /**
+   * One stream; onChunk gets { n40, n20, vocab, heads: { name: Float32Array } } per engine chunk. `mask`: bit i for the
+   * model's head i (modelMask); the build's own heads (bits 12 on) are read through qlc_stream_head, on a Core that has
+   * it.
+   */
   startStream(mask, onChunk) {
     this.endStream();
     const st = this._alloc(4);
@@ -345,10 +401,14 @@ export class Core {
     });
     this.stream = s;
     this._check(this.M._qlc_stream_set_heads(s, mask), 'qlc_stream_set_heads');
+    // the build's heads this stream computes (section 52.5): read after the twelve, chunk by chunk
+    this._extra = typeof this.M._qlc_stream_head === 'function'
+      ? this.modelHeads().map((h, index) => ({ ...h, index })).filter((h) => h.index >= MODEL_HEADS.length && (mask & (1 << h.index)) !== 0) : [];
+    if (this._extra.length && !this._fc) this._fc = this._alloc(8);
     if (!this._chunkFn) {
       this._chunkFn = this.M.addFunction((user, hp) => {
         const cb = this._streamCb.get(user);
-        if (cb) { try { cb(this._readHeads(hp)); } catch (e) { if (!this.fnErr) this.fnErr = e; } }
+        if (cb) { try { cb(this._readHeads(hp, user)); } catch (e) { if (!this.fnErr) this.fnErr = e; } }
       }, 'vii');
     }
     this._streamCb.clear();
@@ -357,7 +417,7 @@ export class Core {
     return s;
   }
 
-  _readHeads(hp) {
+  _readHeads(hp, stream = this.stream) {
     const dv = this._dv();
     const n40 = dv.getInt32(hp, true), n20 = dv.getInt32(hp + 4, true), vocab = dv.getInt32(hp + 8, true);
     const heads = {};
@@ -367,6 +427,15 @@ export class Core {
       const n = (rate === 40 ? n40 : n20) * (name.endsWith('log_probs') ? vocab : width);
       heads[name] = new Float32Array(this.M.HEAPU8.buffer.slice(p, p + 4 * n));
     });
+    // a build head: the whole take so far, whose last rows are this chunk's (n40 at 40 ms, n20 at 20 ms)
+    for (const x of this._extra || []) {
+      const p = this.M._qlc_stream_head(stream, x.index, this._fc, this._fc + 4);
+      if (!p) continue;
+      const d = this._dv(), frames = d.getInt32(this._fc, true), cols = d.getInt32(this._fc + 4, true);
+      const rows = x.frameMs === 40 ? n40 : n20;
+      if (cols !== x.classes || frames < rows) continue;
+      heads[x.name] = new Float32Array(this.M.HEAPU8.buffer.slice(p + 4 * (frames - rows) * cols, p + 4 * frames * cols));
+    }
     return { n40, n20, vocab, heads };
   }
 
@@ -470,6 +539,7 @@ export class Core {
     this.M._qlc_destroy(this.ptr);
     this.ptr = 0;
     if (this._pcm) this.M._free(this._pcm);
+    if (this._fc) this.M._free(this._fc);
     this.M._free(this._platform);
     this.M._free(this._spki);
     this.state = null;

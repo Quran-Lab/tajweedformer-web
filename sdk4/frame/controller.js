@@ -13,7 +13,7 @@
 // heads and counts (protocol.js). Environment-agnostic: the Worker (worker.js) and the Node tests drive it alike.
 import { utf8, fromUtf8, hex, unb64u, b64u, sha256, sha256Hex } from '../shared/bytes.js';
 import { checkReport, takeCounts } from '../shared/recited.js';
-import { createCore, QLC, CoreError, headMask, HEADS } from './core.js';
+import { createCore, QLC, CoreError, modelMask } from './core.js';
 import { DayMath } from './learner.js';
 import { InstallKeys } from './keys.js';
 import { LeaseStore } from './lease-store.js';
@@ -34,6 +34,8 @@ import { leaseAnswerCheck, coreAcceptCheck, rejected, renewDue, chainOf, chainCa
 import { MODEL_VERSION_RE, gunzip } from '../../web/tajweed/manifest.js';
 import { trialErrorOf, trialOutcome, TrialCondition, HOLD_S, RE_LEASE_S, LEASE_FLOOR_S } from './update41.js';
 import { packOf, PackReader, PACK_FILE, ayahExists, inflateBounded } from '../shared/reference-pack.js';
+import { parseCode, engineCode, reportDetail } from '../shared/updates48.js';
+import { keyTagOf, storedOwner, inUseOf, pruneKeeps, CURRENT, currentName, currentRecords } from '../shared/key-builds.js';
 
 // A plain entry (calibration.json, the self-test set: 18.2.5) is kept on the device at its decoded path: production's
 // builds store them gzip (calibration.json.gz, selftest/*.gz) and the Core reads the plain calibration at
@@ -241,6 +243,10 @@ export class Controller {
     this.state = await StateStore.open(o.kv);
     // (a write that never ends is given up after the save bound, so the writes after it go on)
     this.state.writeBoundMs = Number.isFinite(o.leaseSaveWaitMs) ? o.leaseSaveWaitMs : LEASE_SAVE_WAIT_MS;
+    // section 50 (4.1.2): the tag of this key (its id) that its stored config, its remembered refusal and its
+    // current-build record carry; a current-build record written before 4.1.2 is adopted now, at the first read
+    this.keyTag = await keyTagOf(o.key);
+    this._adoptCurrent();
     // 18.4.7.3, 28.11 item 3 (4.0.2): the row of failed lease attempts an earlier page load or process left, with its next
     // attempt, so this one waits as that one would have (a time more than 6 h ahead of the clock: one that moved back,
     // read as now)
@@ -258,7 +264,7 @@ export class Controller {
     const kept = this.store ? await this.store.load() : null;
     this.kept = kept ? kept.why : 'off';
     this.keys = o.keys || (kept && kept.keys) || await InstallKeys.create();
-    this.ql = new QuranLab4({ key: o.key, site: o.site, apiUrl: o.apiUrl, modelsUrl: o.modelsUrl, endpoints: this.ep, fetch: o.fetch, clock: this.clock, state: this.state,
+    this.ql = new QuranLab4({ key: o.key, keyTag: this.keyTag, site: o.site, apiUrl: o.apiUrl, modelsUrl: o.modelsUrl, endpoints: this.ep, fetch: o.fetch, clock: this.clock, state: this.state,
       trustedKeys: o.trustedKeys, appVersion: o.appVersion, appBuild: o.appBuild, autoSend: o.autoSend, apiTimeoutMs: Number.isFinite(o.apiTimeoutMs) ? o.apiTimeoutMs : API_TIMEOUT_MS,
       debug: o.debug, keys: this.keys, local: o.local, cert: kept ? kept.cert : null, desktop: o.desktop || null });
     // 4.0.2: the hosted frame's app id on every report this page load makes (the Worker passes it; Node has none)
@@ -290,14 +296,19 @@ export class Controller {
       this._early.catch(() => {});
     }
     let engine;
-    try { engine = o.engine || await o.loadEngine(this.ql.config); } catch (e) {
+    // 48.4: the engine of this site's last good start, tried after the config's own two builds
+    const goodEngine = this.state.get('engine.good');
+    try { engine = o.engine || await o.loadEngine(this.ql.config, { good: typeof goodEngine === 'string' ? goodEngine : null }); } catch (e) {
       // every engine build failed: reported (the server's rollback reads these), sent now, then the failure
       this._engineFailures(e.failures);
       await this.ql.flush().catch(() => {});
       throw e;
     }
     this._engineFailures(engine.failures);
+    this._engineFellBack(engine.failures, engine.id);
     this.engine = { id: engine.id || null, variant: engine.variant || 'st', why: engine.why || null };
+    // (48.1 item 4: the files it was read from, for the frame cache's keep at the good start)
+    this._engineUrls = Array.isArray(engine.urls) ? engine.urls.filter((x) => typeof x === 'string') : [];
     this.files = new WithCoreFiles(o.files, this.state);
     // (a stop in force: the kept state is not handed back; the record was cleared when the stop came)
     this.core = await createCore({ factory: engine.factory, wasm: engine.wasm || null, files: this.files, keys: this.keys,
@@ -480,6 +491,47 @@ export class Controller {
     }
   }
 
+  /**
+   * 48.5 (web 4.1.1): each engine build that failed before the one that loaded is also one update_failed report,
+   * engine:<failed>:<cause>:<loaded> (cause `cache` when the Worker is offline), once per code and UTC day.
+   */
+  _engineFellBack(list, loaded) {
+    if (!Array.isArray(list) || !list.length || typeof loaded !== 'string') return;
+    const offline = globalThis.navigator && globalThis.navigator.onLine === false;
+    for (const f of list) {
+      if (!f || typeof f.id !== 'string' || f.id === loaded) continue;
+      const code = engineCode(f.id, offline ? 'cache' : f.cause, loaded);
+      if (code) { try { this.ql.reportFellBack(code, reportDetail(this.o.loaderVersion || null)); } catch (_) { /* never in the way */ } }
+    }
+  }
+
+  /**
+   * 48.5 item 4 (the loader's `fell` call): the loader's fallback reports, each { code, day, loader }, sent as
+   * update_failed issues (once per code and day). Answers how many it took (every well-formed one: a report already sent
+   * today is taken too, so the loader drops it).
+   */
+  fell(a = {}) {
+    let took = 0;
+    for (const r of Array.isArray(a.fell) ? a.fell.slice(0, 8) : []) {
+      if (!r || !parseCode(r.code) || parseCode(r.code).family !== 'app') continue;
+      took++;
+      try { this.ql.reportFellBack(r.code, reportDetail(typeof r.loader === 'string' ? r.loader : null), typeof r.day === 'string' ? r.day : null); } catch (_) { /* never in the way */ }
+    }
+    if (took) this.ql.flush().catch(() => {});
+    return { took };
+  }
+
+  /**
+   * 48.3 item 6 and 48.4: the page session's first model open that succeeded is its good start: the engine it ran is
+   * this site's last good one, and its files go to the frame cache (the Worker hands them to the frame). Once per page.
+   */
+  _goodStart() {
+    if (this._good) return;
+    this._good = true;
+    try { if (this.engine && this.engine.id) this.state.set('engine.good', this.engine.id); } catch (_) { /* never in the way */ }
+    try { if (typeof this.o.onGoodStart === 'function') this.o.onGoodStart({ engineFiles: this._engineUrls || [] }); } catch (_) { /* never in the way */ }
+  }
+
   // ------------------------------------------------------------------ the files of each build (4.1.0)
 
   /** A file's name in the store: `<build>/<path>`, or the path alone for the build a 4.0.x SDK stored (_layout). */
@@ -549,7 +601,7 @@ export class Controller {
       if (cands.length) {
         this._legacy = cands[0];
         this.state.set('files.legacy', { build: cands[0], next: cands.slice(1) });
-        if (!this.state.get('files.current')) this.state.set('files.current', sourceRecord(this._storedSource(cands[0])));
+        if (!this._current()) this._setCurrent(sourceRecord(this._storedSource(cands[0])));
       } else {
         this._legacyPending = true;
         this.state.set('files.legacy', { build: null, next: [], pending: true });
@@ -562,7 +614,7 @@ export class Controller {
   // build whose manifest is stored, the newest version first (each with its manifest stored)
   _legacyCandidates(leased) {
     const stored = [...this.state.m.keys()].filter((k) => k.startsWith('manifest:')).map((k) => k.slice(9)).filter((b) => BUILD_HEX.test(b) && this._storedSource(b));
-    const cfg = this.state.get('config');
+    const cfg = this.ql.state.get('config');
     const named = cfg && cfg.cfg && cfg.cfg.recommended && typeof cfg.cfg.recommended.revision === 'string' ? cfg.cfg.recommended.revision : null;
     const ver = (b) => String(this._storedSource(b).version).split('.').map((x) => Number(x) || 0);
     const newer = (x, y) => { const a = ver(x), b = ver(y); for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return b[i] - a[i]; return 0; };
@@ -578,7 +630,7 @@ export class Controller {
     if (!next.length) return false;
     this._legacy = next[0];
     this.state.set('files.legacy', { build: next[0], next: next.slice(1) });
-    this.state.set('files.current', sourceRecord(this._storedSource(next[0])));
+    this._setCurrent(sourceRecord(this._storedSource(next[0])));
     return true;
   }
   // a block a 4.0.x download kept (<path>.part.<n>, with its record part:<path>)
@@ -595,10 +647,50 @@ export class Controller {
     await this.state.flush().catch(() => {});
   }
 
+  // ------------------------------------------------------------------ a key's own builds (section 50, 4.1.2)
+
+  /** This key's current-build record (50.2 item 3: one per key, `files.current:<key>`): its build in use, or null. */
+  _current() { return this.state.get(currentName(this.keyTag)); }
+  _setCurrent(rec) { this.state.set(currentName(this.keyTag), rec); }
+
+  /**
+   * 50.2 item 3: a current-build record written before 4.1.2 (`files.current`, no key) is the record of the key that
+   * owns the stored state, which on the web, with no stored token, is the Client that reads it (50.2 item 2): adopted at
+   * that first read, moved to this key's own record. A record of its own wins over it. The old record goes either way,
+   * so no other key's Client ever reads it as its own.
+   */
+  _adoptCurrent() {
+    const legacy = this.state.get(CURRENT);
+    if (!legacy) return;
+    const owner = storedOwner(this.keyTag, null, null)[0];
+    const u = inUseOf(this.keyTag, currentRecords(this.state.m).records, BUILD_HEX.test(String(legacy.build)) ? { build: legacy.build, owner } : null, null);
+    if (u.adopted) this._setCurrent(legacy);
+    this.state.set(CURRENT, null);
+  }
+
+  /**
+   * 50.2 item 4: the builds a prune keeps for the keys of this store, every build a key's current-build record names
+   * (pruneKeeps), read back from the store as well: a record another page of the site wrote since this page read its
+   * state names a build in use too. null when the store cannot be read within the save bound: then nothing may go.
+   */
+  async _namedBuilds() {
+    const mine = currentRecords(this.state.m);
+    let back = new Map();
+    const b = this.state.backend;
+    if (b && typeof b.load === 'function') {
+      back = await this._within(Promise.resolve().then(() => b.load()), Number.isFinite(this.o.leaseSaveWaitMs) ? this.o.leaseSaveWaitMs : LEASE_SAVE_WAIT_MS);
+      if (!(back instanceof Map)) return null;
+    }
+    const theirs = currentRecords(back);
+    const legacy = mine.legacy || theirs.legacy;
+    return pruneKeeps([...mine.records, ...theirs.records], legacy ? legacy.build : null, null);
+  }
+
   /**
    * 4.1.0: once a build is current (a model opened), what the device keeps of builds no longer named goes: every file of
-   * a build that is not the open model's, the config's, the one downloading beside it or the held lease's; the 4.0.x
-   * files with their build (_layout); their manifests, owed and early records and kept blocks.
+   * a build that is not the open model's, the config's, the one downloading beside it, the held lease's or (4.1.2, 50.2
+   * item 4) the build in use of any key of this store; the 4.0.x files with their build (_layout); their manifests, owed
+   * and early records and kept blocks.
    * Only with a config in force (without one nothing says which builds are no longer named). One go in the queue of
    * the store's writes; a failure leaves the rest for the next open. Returns how many files went.
    */
@@ -608,9 +700,14 @@ export class Controller {
     // (a failed build the config still names keeps no files of its own (44.4): those
     // another page had open stayed only while it had them, and the next sweep with no page holding them removes them;
     // the build in use and the builds open anywhere are kept below)
-    const bad = this.state.get('update.bad'), cur = this.state.get('files.current');
+    const bad = this.state.get('update.bad'), cur = this._current();
     const failed = !!bad && bad.build === rec.revision && !(cur && cur.build === rec.revision);
     const keep = new Set(failed ? [] : [rec.revision]);
+    // (50.2 item 4: every key's build in use, its record read back from the store; a store that cannot be read leaves
+    // every file where it is)
+    const named = await this._namedBuilds();
+    if (!named) return 0;
+    for (const b of named) keep.add(b);
     // (and every build another page of the site has open, by its lock, _holdBuild)
     for (const b of await this._buildsInUse()) keep.add(b);
     if (this.model && this.model.src) keep.add(this.model.src.build);
@@ -720,7 +817,8 @@ export class Controller {
   async _source(version) {
     const ql = this.ql;
     ql.modelVersionPin = version;
-    const stored = this.state.get('config');
+    // (section 50: the config stored with this key, never another key's: the platform client's view, api4.js ownedBy)
+    const stored = ql.state.get('config');
     const usable = ql.config && (!stored || (stored.pin || null) === (version || null));
     // no config in this page (its start could not fetch one) and a lease held for the build the app asks for (valid,
     // or past its exp within its grace): the open does not wait for the config (18.4.7.1: an open waits at most 10 s,
@@ -1575,7 +1673,7 @@ export class Controller {
       // 38.5 item 6: the config in force names another build for this context: the app's download moves to it at its call
       // (4.1.0: in every context, and with the config stored when this start has not fetched one yet: a build the config
       // no longer names is never resumed, and its record kept no build on the device, _sweep)
-      const cfg = (this.ql.config || ((this.state.get('config') || {}).cfg) || {}).recommended;
+      const cfg = (this.ql.config || ((this.ql.state.get('config') || {}).cfg) || {}).recommended;
       if (cfg && typeof cfg.revision === 'string' && cfg.revision !== rec.build) { this.state.set(rec.key, null); continue; }
       // (4.1.0: an update's download waiting out a failure, _mayTry: not resumed before its time)
       if (rec.kind === 'update' && !this._mayTry(rec.build, 'ahead')) continue;
@@ -3029,7 +3127,7 @@ export class Controller {
   }
 
   /** client.model(version): the model's public facts, the engine opened and warmed. */
-  openModel(a = {}) { return this._appCall(() => this._timedAsk(() => this._openModel(a))); }
+  openModel(a = {}) { return this._appCall(() => this._timedAsk(() => this._openModel(a))).then((v) => { this._goodStart(); return v; }); }
   /**
    * An app call in progress (model(), start(), prefetch(), removeModels(), close()):
    * from its first step to its last, no update window starts, and one running ends at its next step (_appBusy). A call
@@ -3053,9 +3151,10 @@ export class Controller {
 
   /**
    * 4.1.0 (never brick: an update never bricks an install, and recitation goes on with the build on
-   * the device while a new one downloads). With no version asked for, and another build on the device that opened
-   * before (files.current, whole for its context), the build the config names is taken only once it is on the device
-   * and its trial open passes (lease, install, open, one chunk warmed: _openBuild):
+   * the device while a new one downloads). With no version asked for, and another build on the device that this key
+   * opened before (its current-build record, whole for its context; 4.1.2: never another key's, section 50), the build
+   * the config names is taken only once it is on the device and its trial open passes (lease, install, open, one chunk
+   * warmed: _openBuild):
    *   - not on the device yet, from a folder the config names: the build on the device opens now, and the new one
    *     downloads beside it with no lease and no Core call (_updateAhead); a later model() takes it;
    *   - on the device (or with no folder to fetch it from first): its trial open; a failure that is the build's own
@@ -3199,9 +3298,9 @@ export class Controller {
     this.state.flush().catch(() => {});
   }
 
-  // the build in use (44.1): the current-build record's, as a source, or null
+  // the build in use (44.1): this key's current-build record's (50.2 item 3), as a source, or null
   _inUse() {
-    const cur = this.state.get('files.current');
+    const cur = this._current();
     return cur && BUILD_HEX.test(String(cur.build)) ? this._storedSource(cur.build) : null;
   }
 
@@ -3247,7 +3346,7 @@ export class Controller {
   _keep(li, bytes, late = null) {
     this._kept.set(li.build, { build: li.build, bytes: new Uint8Array(bytes), exp: li.exp, refreshAfter: li.refreshAfter, iat: li.iat, base: li.base, anchorD: li.anchorD,
       src: { build: li.src.build, version: li.src.version, modelId: li.src.modelId, keyId: li.src.keyId }, ...(late ? { late } : {}) });
-    const cur = this.state && this.state.get('files.current');
+    const cur = this.state && this._current();
     const rec = this.ql && this.ql.config && this.ql.config.recommended;
     const keep = new Set([li.build, cur && cur.build, rec && rec.revision, this.model && this.model.src.build].filter(Boolean));
     for (const b of [...this._kept.keys()]) if (!keep.has(b)) this._kept.delete(b);
@@ -3692,22 +3791,24 @@ export class Controller {
       if (!taken) { if (run) run.end(); await this._putBack(); return false; }
     }
     const rec = sourceRecord(src);
-    const before = this.state.get('files.current');
+    // (section 50: this key's own record)
+    const name = currentName(this.keyTag);
+    const before = this.state.get(name);
     let ok = false;
     // (on the app's path the record's write and its read-back are waited for at most SWITCH_WAIT_MS: a store that never
     // answers is not now, and a record that lands later is rolled back, `before` set again after it)
     const waitMs = Number.isFinite(this.o.switchWaitMs) ? this.o.switchWaitMs : SWITCH_WAIT_MS;
     try {
       await this.state.flush();
-      ok = (await this._within(this.state.writeIf('files.current', rec, () => true), waitMs)) === true;
+      ok = (await this._within(this.state.writeIf(name, rec, () => true), waitMs)) === true;
       if (ok && this.state.backend && typeof this.state.backend.load === 'function') {
         const back = await this._within(this.state.backend.load(), waitMs);
-        const got = back && typeof back.get === 'function' ? back.get('files.current') : null;
+        const got = back && typeof back.get === 'function' ? back.get(name) : null;
         ok = !!got && got.build === src.build;
       }
     } catch (_) { ok = false; }
     if (!ok) {
-      this.state.set('files.current', before);
+      this.state.set(name, before);
       // (not now after the new build's lease (44.4), so the hold of 44.6 item 2, kept in memory
       // even while the store refuses writes: the next model() opens the build in use and repeats no trial)
       this.state.set('update.hold', { build: src.build, until: this.clock() + HOLD_S * 1000 });
@@ -3898,27 +3999,33 @@ export class Controller {
     if (this._latePut) await this._latePut;
   }
 
-  // (44.9 item 5) whether a build's files must stay: the open model's, the build in use's (files.current), or one any
-  // page of the site has open (its Web Lock)
+  // (44.9 item 5) whether a build's files must stay: the open model's, the build in use's, or one any page of the site
+  // has open (its Web Lock); 4.1.2 (50.2 item 4): the build in use of any key of this store (all of them when the store
+  // cannot be read)
   async _keepsFiles(build) {
     if (this.model && this.model.src.build === build) return true;
-    const cur = this.state.get('files.current');
+    const cur = this._current();
     if (cur && cur.build === build) return true;
+    const named = await this._namedBuilds();
+    if (!named || named.includes(build)) return true;
     return (await this._buildsInUse()).includes(build);
   }
 
-  // the build on the device (files.current: the last one opened) other than `src`, with every file its context needs
-  // installed and its manifest stored: { build, version, modelId, keyId, pin }, or null
+  // this key's build on the device (its current-build record: the last one it opened) other than `src`, with every file
+  // its context needs installed and its manifest stored: { build, version, modelId, keyId, pin }, or null. 4.1.2 (50.2
+  // item 3): only this key's own record is read (inUseOf); with none of its own the open is a first install of the build
+  // its config names, never another key's build in use
   async _fallback(src) {
     try {
-      const cur = this.state.get('files.current');
-      if (!cur || typeof cur.build !== 'string' || !BUILD_HEX.test(cur.build) || cur.build === src.build) return null;
-      const old = this._storedSource(cur.build), m = this._storedManifest(cur.build);
+      const records = currentRecords(this.state.m).records.filter((r) => BUILD_HEX.test(r.build));
+      const u = inUseOf(this.keyTag, records, null, src.build);
+      if (u.open !== 'in_use_update') return null;
+      const old = this._storedSource(u.inUse), m = this._storedManifest(u.inUse);
       if (!old || (this._badBuild(old) && !(this.model && this.model.src.build === old.build))) return null;
       // (4.1.0: required files only: an optional one it never installed, a recited index the flags now want, does not
       // stop it opening, _openBuild's `soft`; in any context it has, so a config that names
       // another context with the new build still tries the new build, and the build in use opens meanwhile)
-      return (await this._contextOnDevice(cur.build, m)) ? old : null;
+      return (await this._contextOnDevice(u.inUse, m)) ? old : null;
     } catch (_) { return null; }
   }
 
@@ -4055,8 +4162,9 @@ export class Controller {
     const calEntry = man.m.files.find((f) => f.role === 'calibration');
     const loadMs = this.clock() - t0;
     this.ql.modelOpened({ revision: man.m.version, build: src.build, context, backend: 'cpu' }, { loadMs, delivery: { bytesDownloaded: stats.bytesDownloaded, rangesResumed: stats.resumedEarlier ? 1 : 0 } });
-    // 4.1.0: the build opened is the one the next open falls back to, and what no build in use names goes
-    this.state.set('files.current', sourceRecord(src));
+    // 4.1.0: the build opened is the one the next open falls back to, and what no build in use names goes (4.1.2: this
+    // key's record, 50.2 item 3)
+    this._setCurrent(sourceRecord(src));
     if (this._badBuild(src)) this.state.set('update.bad', null);
     if ((this.state.get('update.try') || {}).build === src.build) this.state.set('update.try', null);
     await this._recover();
@@ -4076,6 +4184,8 @@ export class Controller {
       // 43.4.1: the reference exists when the config names a pack for the model's tokens, a stored pack has them, or
       // the build ships its own table; whether what it reads is on the device
       reference: this._refPresent(man), referenceDownloaded: await this._refDownloaded(man),
+      // section 52: the model's heads, the twelve then the build's own (the twelve on an engine without the head calls)
+      heads: this.core.modelHeads(),
     };
   }
 
@@ -4519,10 +4629,13 @@ export class Controller {
     this._settleLast();
     await this._open(this._context(this.model.man.m, context), sampleRate);
     // the lease must still be valid at a take's start (18.4.7: a model open keeps running until it is closed)
-    const names = heads || HEADS.map((h) => h[0]);
+    // (section 52: the names are the open model's heads, which the page checked against model.heads; one the context
+    // opened here does not keep sets no bit, and its head is null in the take)
+    const all = this.core.modelHeads();
+    const names = heads || all.map((h) => h.name);
     const take = { id: this._nextTakeId(), out: [], report: null, recited: this.recitedReady && this._recitedOn(), samples: 0, rate: sampleRate,
       day: DayMath.utc(this.clock()) };
-    this.core.startStream(headMask(names), (h) => take.out.push(h));
+    this.core.startStream(modelMask(all, names), (h) => take.out.push(h));
     if (take.recited) {
       // the take's record before the Core's: a kill at any later point finds it and counts the take once (17.6)
       this.state.set(`take:${take.id}`, { day: DayMath.utc(this.clock()), report: null });
@@ -4731,10 +4844,10 @@ export class Controller {
       await f.close();
     });
     for (const k of [...this.state.m.keys()]) if (k.startsWith('manifest:')) this.state.set(k, null);
-    // (4.1.0: no build is on the device now)
+    // (4.1.0: no build is on the device now; 4.1.2: so no key's current-build record names one)
     this._legacy = null;
     this.state.set('files.legacy', null);
-    this.state.set('files.current', null);
+    for (const k of [...this.state.m.keys()]) if (k === CURRENT || k.startsWith(`${CURRENT}:`)) this.state.set(k, null);
     await this.state.flush();
     if (stop) {
       if (this._refreshTimer) this.timers.clearTimeout(this._refreshTimer);
@@ -4887,7 +5000,7 @@ export const UPDATE_RETRY_MS = 86_400_000;
 /** 4.1.0: how long a finished take waits for the app's report before the SDK's own search runs (finish). */
 export const REPORT_WAIT_MS = 30_000;
 
-// 4.1.0: a build's source as the KV keeps it (files.current), and a verified manifest's
+// 4.1.0: a build's source as the KV keeps it (a current-build record), and a verified manifest's
 const sourceRecord = (src) => ({ build: src.build, version: src.version, modelId: src.modelId, keyId: src.keyId });
 const sourceOf = (man) => ({ build: man.build, version: man.m.version, modelId: man.m.model_id, keyId: man.m.encryption && man.m.encryption.key_id, pin: null });
 

@@ -15,9 +15,15 @@
 //      into the certificate the lease rides on.
 // Nothing in the URL, the referrer or any message body is taken as the site (an `o` in the URL of an older loader, or
 // a `site` in the ack, is ignored). It never reads the host page and the host page cannot read it.
-import { API, HELLO, ACK } from '../shared/protocol.js';
+import { API, HELLO, ACK, FAIL } from '../shared/protocol.js';
 
 const ORIGIN_RE = /^https?:\/\/[a-z0-9.-]+(:[0-9]{1,5})?$/;
+
+/** This frame's app id, from its module's URL (/4/app/<app id>/frame-main.js), or null (a test bundle served elsewhere). */
+export function appOf(url) {
+  try { const m = /^\/4\/app\/([0-9a-f]{12})\//.exec(new URL(url).pathname); return m ? m[1] : null; } catch (_) { return null; }
+}
+const OWN_APP = appOf(import.meta.url);
 
 /** Parse the frame's URL: { key, storage } or null. Exported for the tests. Never a site. */
 export function parseFrameUrl(loc) {
@@ -38,7 +44,7 @@ export function notFramed(win) {
  * The handshake. `win` is the frame's window. Resolves { port, key, site, storage, opts } with the loader's port and
  * the site the browser named, or rejects with the step that failed: 'top_level', 'opened', 'url', 'ancestor', 'timeout'.
  */
-export function handshake(win, { timeoutMs = 10_000, random = () => crypto.getRandomValues(new Uint8Array(16)) } = {}) {
+export function handshake(win, { timeoutMs = 10_000, random = () => crypto.getRandomValues(new Uint8Array(16)), app = OWN_APP } = {}) {
   return new Promise((resolve, reject) => {
     const why = notFramed(win);
     if (why) { reject(new Error(why)); return; }
@@ -55,12 +61,13 @@ export function handshake(win, { timeoutMs = 10_000, random = () => crypto.getRa
       const anc = win.location.ancestorOrigins;
       if (typeof site !== 'string' || !ORIGIN_RE.test(site)) { reject(new Error('url')); return; }
       if (anc && anc.length && anc[0] !== site) { reject(new Error('ancestor')); return; }
-      resolve({ port: e.ports[0], key: u.key, site, storage: u.storage, opts: d.opts || {} });
+      resolve({ port: e.ports[0], key: u.key, site, storage: u.storage, opts: d.opts || {}, nonce });
     };
     win.addEventListener('message', onMessage);
     timer = setTimeout(() => { win.removeEventListener('message', onMessage); reject(new Error('timeout')); }, timeoutMs);
-    // a nonce only, to the parent window (whatever its origin: the site is read from its answer, never assumed)
-    win.parent.postMessage({ ql: HELLO, api: API, nonce }, '*');
+    // a nonce only, to the parent window (whatever its origin: the site is read from its answer, never assumed), and
+    // from 4.1.1 this frame's app id, which the loader remembers when a start is good (FRAME_UPDATES_48 48.3)
+    win.parent.postMessage({ ql: HELLO, api: API, nonce, ...(app ? { app } : {}) }, '*');
   });
 }
 
@@ -120,6 +127,36 @@ async function turnstileToken(doc, { sitekey, action, cdata }, show) {
   });
 }
 
+// ---- the frame cache (FRAME_UPDATES_48 48.1): a service worker on this host, scope /4/ ----
+/** The app files this frame runs from, by URL: kept with a good start's engine files. */
+export function appFiles(moduleUrl = import.meta.url) {
+  return ['frame-main.js', 'frame.css', 'worker.js', 'sw.js'].map((n) => new URL(`./${n}`, moduleUrl).href);
+}
+
+/** Registers this app's service worker (never waited for; a browser that offers none, or refuses it, changes nothing).
+ * Returns the registration's promise, or null. */
+export function registerFrameCache(win, app = OWN_APP, moduleUrl = import.meta.url) {
+  try {
+    const sw = win.navigator && win.navigator.serviceWorker;
+    if (!app || !sw || typeof sw.register !== 'function' || win.isSecureContext === false) return null;
+    const p = sw.register(new URL('./sw.js', moduleUrl).href, { scope: new URL('/4/', moduleUrl).href, updateViaCache: 'none' });
+    p.catch(() => {});
+    return p;
+  } catch (_) { return null; }
+}
+
+/** 48.1 item 4: a good start's page, app and files, to the service worker once it is active. */
+export function keepFrame(win, { app = OWN_APP, engineFiles = [], moduleUrl = import.meta.url } = {}) {
+  try {
+    const sw = win.navigator && win.navigator.serviceWorker;
+    if (!app || !sw || !sw.ready) return;
+    const page = new URL(win.location.href);
+    page.hash = '';
+    const msg = { ql: 'keep', page: page.href, app, files: [...appFiles(moduleUrl), ...engineFiles.filter((f) => typeof f === 'string')] };
+    Promise.resolve(sw.ready).then((reg) => { if (reg && reg.active) reg.active.postMessage(msg); }).catch(() => {});
+  } catch (_) { /* never in the way */ }
+}
+
 /** The frame's start (frame.html loads this module). */
 export async function startFrame(win = globalThis.window) {
   let hs;
@@ -128,12 +165,27 @@ export async function startFrame(win = globalThis.window) {
     if (win.document && win.document.body) win.document.body.dataset.refused = e.message;
     return null;
   }
+  // only a frame that passed the handshake registers the frame cache
+  registerFrameCache(win);
   const worker = new win.Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'quranlab-engine' });
+  // 48.3 item 5: a Worker that did not start (its module failed to load or run) is said to the loader at once, to the
+  // site's origin only and with the hello's nonce, so it can go back to the app that last worked
+  let started = false;
+  if (typeof worker.addEventListener === 'function') {
+    worker.addEventListener('error', () => {
+      if (started) return;
+      started = true;
+      try { win.parent.postMessage({ ql: FAIL, api: API, nonce: hs.nonce, why: 'worker' }, hs.site); } catch (_) { /* gone */ }
+    });
+  }
   const ch = new win.MessageChannel();
   // the loader's port now belongs to the Worker: show and hide go through it
   const show = (on) => ch.port1.postMessage({ show: !!on });
   ch.port1.onmessage = async (m) => {
     const d = m.data || {};
+    if (d.started) { started = true; return; }
+    // 48.1 item 4: the first good start of this page (a model opened): its files, kept by the frame cache
+    if (d.keep) { keepFrame(win, { engineFiles: Array.isArray(d.keep.engine) ? d.keep.engine : [] }); return; }
     // 4.0.1: the Worker will ask for a token soon (no kept lease): the script loads now, nothing is rendered yet
     if (d.prepare) { turnstileScript(win.document).catch(() => {}); return; }
     if (d.turnstile) ch.port1.postMessage({ id: d.id, token: await turnstileToken(win.document, d.turnstile, show).catch(() => false) });
@@ -143,6 +195,8 @@ export async function startFrame(win = globalThis.window) {
     // (no analytics or audience option in 4.0: an `analytics` or `audience` the page puts in its opts is not passed on)
     appVersion: typeof o.appVersion === 'string' ? o.appVersion : undefined,
     appBuild: typeof o.appBuild === 'string' ? o.appBuild : undefined,
+    // 4.1.1: the loader's own SDK version, for the fallback reports' detail (FRAME_UPDATES_48 48.5)
+    loader: typeof o.loader === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(o.loader) ? o.loader : undefined,
     threads: o.threads === 'auto' ? 'auto' : 'off' }, [hs.port, ch.port2]);
   return { worker, site: hs.site };
 }

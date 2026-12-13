@@ -177,7 +177,7 @@ test('engine_load_failed: a build that is not the signed bytes is reported, and 
   assert.equal(issue.kind, 'engine_failed', 'a kind the server accepts (ISSUE_KINDS)');
   assert.equal(issue.code, `engine_load_failed:${CUR}:sha256`);
   assert.match(issue.code, /^[A-Za-z0-9_.:-]{1,64}$/, 'the issue code form the server accepts');
-  assert.equal(issue.sdk_version, '4.1.0');
+  assert.equal(issue.sdk_version, '4.1.2');
   await c.close();
 });
 
